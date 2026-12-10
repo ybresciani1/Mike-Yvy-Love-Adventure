@@ -1,11 +1,9 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
-import { REMOTE_IMAGES } from '../assets.js';
 import { showDialogue } from '../ui/dialogue.js';
 
 export class BurialScene extends Phaser.Scene {
     constructor() { super('BurialScene'); }
-    preload() { this.load.image('penny_custom', REMOTE_IMAGES.penny); }
     create() {
         this.cameras.main.setBackgroundColor('#2e7d32');
         for (let x=0; x<GAME_WIDTH/32; x++) for (let y=0; y<GAME_HEIGHT/32; y++) this.add.image(x*32+16, y*32+16, 'grass');
@@ -28,7 +26,7 @@ export class BurialScene extends Phaser.Scene {
         this.add.image(648, 282, 'shovel').setAngle(16);
         this.yvy = this.add.sprite(200, 300, 'yvy');
         this.aiden = this.add.sprite(240, 310, 'aiden');
-        this.penny = this.add.sprite(220, 320, 'penny_custom'); this.penny.setDisplaySize(20, 20);
+        this.penny = this.add.sprite(220, 320, 'penny');
         this.tear1 = this.add.text(200, 260, '💧', { fontSize: '20px' }).setOrigin(0.5);
         this.tear2 = this.add.text(240, 270, '💧', { fontSize: '20px' }).setOrigin(0.5);
         const outfit = this.game.registry.get('playerOutfit') || 'mike_suit';

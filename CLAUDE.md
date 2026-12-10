@@ -57,7 +57,7 @@ src/main.js              Phaser config, boots the game
 src/dev/devtools.js      chapter select + console helpers; dev builds only
 src/constants.js         GAME_WIDTH/HEIGHT, TILE_SIZE, COLORS
 src/state.js             gameState story flags + resetGameState
-src/assets.js            every externally hosted image URL (portraits, remote PNGs)
+src/assets.js            the portraits, and the one remaining remote PNG (the turkey)
 src/audio/context.js     lazily created AudioContext
 src/audio/sfx.js         playSound
 src/audio/music.js       play*Theme, stopMusic, fadeOutMusic
@@ -66,6 +66,9 @@ src/ui/touch.js          phone controls: the on-screen pad, and fitting the fram
 src/ui/audioControls.js  the speaker in the corner: mute and volume, in every scene
 src/entities/Player.js   the movable character
 src/entities/solids.js   addSolid — furniture the player walks around rather than over
+src/fx/keys.js           names the texture pass and the effects share; imports no Phaser
+src/fx/contactShadows.js scene plugin: a soft shadow under every character
+src/fx/walkCycles.js     scene plugin: plays a walk animation while a character moves
 src/textures/            generateTextures — all ~96 sprites, drawn in code
 src/scenes/              38 scenes + index.js (the registry)
 ```
@@ -133,8 +136,132 @@ down. In portrait they take a strip below the game (`fit()` shifts the game up
 by half of it); in landscape there is no height to spare, so they sit over the
 letterbox at either side.
 
+### Lighting and motion, without touching a scene
+
+Two things every scene wants and none of them should have to ask for: people
+standing on the floor rather than hovering over it, and feet that move when the
+character does. Both are **Phaser scene plugins**, registered once in the game
+config in `main.js`, which Phaser then installs into all 38 scenes.
+
+That is the shape to copy for anything of this kind. A per-scene opt-in goes
+stale the first time a scene is added, and an effect that is missing from one
+scene in ten is worse than not having it.
+
+- `src/fx/contactShadows.js` parks a `contact_shadow` under every figure in
+  `GROUNDED_TEXTURES` and keeps it there — position, scale, visibility and alpha
+  all follow the owner, so a shadow fades out with a figure that fades and
+  shrinks with one scaled into the distance.
+- `src/fx/walkCycles.js` plays a character's walk whenever the sprite is
+  somewhere else than it was last frame. Driving it off movement rather than
+  off input is what makes it work for the arrow keys, the phone D-pad and the
+  tweens the cutscenes walk people around with, all at once.
+
+Both hook `addedtoscene` rather than `create`, so they catch the people a scene
+brings on later from a tween or a timer — which is most of the crowds.
+
+Two details worth keeping:
+
+- **A shadow is put *below* its owner in the display list, not below its
+  depth.** Matching the depth alone is not enough, because the shadow is created
+  second and Phaser breaks a depth tie on list order; dropping the depth instead
+  would bury the shadow under a floor drawn at the same depth.
+- **The walk plugin re-reads the base texture whenever it is not the one
+  playing.** That is what lets `ClubScene` swap in a dance pose mid-chapter: the
+  pose becomes the base, has no cycle of its own, and is left alone until it
+  changes back.
+
+The names both ends need — texture keys, animation keys, frame suffixes — live
+in `src/fx/keys.js`, which imports no Phaser, because `generateTextures` imports
+it and has to stay testable without a canvas.
+
+The third piece is not Phaser at all: `#scene-vignette` in `index.html` is a CSS
+corner falloff laid over the canvas, below `#ui-layer` so it never touches the
+dialogue box and inside `#game-container` so it scales with the frame on a
+phone. It darkens and nothing else — a warm key light in the corner to match the
+one the sprites are shaded for did nothing over a bright room and read as a
+smudge over a night scene.
+
+### Walk cycles
+
+A walker is drawn three times — standing, mid-stride on the left foot, mid-stride
+on the right — and Phaser plays stand → left → stand → right. That
+step-together-step is what a front-facing figure reads as walking, and it needs
+only two extra drawings per outfit.
+
+In `generateTextures` the three frames come out of one description. `stride` is
+0, -1 or +1; the limb helpers are the only things that read it; and
+`walkCycle(key, draw)` runs `draw` three times, once per pose, registering the
+animation at the end of the pass. So **to give a new outfit a walk, wrap its
+drawing in `walkCycle` and change nothing else** — provided its limbs go through
+one of the helpers.
+
+There are five of those, between them covering every way the cast is built:
+`drawLegs` (trousers and shoes), `drawHeeledLegs` (Yvy's dresses),
+`drawBareLegs` (shorts and trainers), `drawLeggings` (leggings and high-tops),
+plus `drawTorso`, `drawYvyArms` and `drawCuffedArms` for the arm swing. They
+exist because each was four lines copied into every outfit that needed them,
+and four lines copied nine times is four lines that cannot learn to move. At
+stride 0 every one of them draws precisely what it drew before, so the standing
+frames are unchanged.
+
+All sixteen costumes walk: Mike's six outfits, `mike_tank`, `mike_hike`, Yvy's
+four dresses, `yvy_flower`, `yvy_hike`, and both dinosaur suits. The dinosaurs
+stride two pixels rather than one — the suit is half again everyone else's
+size, and one pixel vanishes at that bulk. The seated poses (`*_sit`) are left
+out: they go through `drawSeatedLegs`, which does not read `stride`.
+
+`tests/fx.test.js` checks that every outfit the scenes put on the player has a
+cycle, so a new costume cannot quietly stop his feet.
+
 ### Procedural textures
 `generateTextures(scene)` draws all ~96 sprites pixel-by-pixel with a Phaser `Graphics` object and `generateTexture(key, w, h)`. It is only called in `TitleScene.preload` and `AirportScene.preload` — Phaser's TextureManager is game-global, so every later scene reuses those keys. **New art belongs in `generateTextures`, not in a per-scene preload.** The exceptions are the remote PNGs in `assets.js`, loaded by individual scene `preload()` methods.
+
+There is one of those left, and it is the argument for keeping it that way:
+`turkey` is fetched from `i.ibb.co`, and when that host is slow or down,
+`ThanksgivingScene` is **black** until the loader gives up — twenty to thirty
+seconds of nothing, not a missing sprite. A drawn texture cannot fail.
+
+The household on 54th Street used to be seven more of them. `penny`, `bojji`,
+`peaches`, `lychee`, `riot`, `beyonce` and `snow` are now drawn, which lost
+four problems at once: the photos were upscaled and blurry next to pixel art,
+three of them had the opaque grey rectangle a background remover leaves behind,
+Lychee carried a stock watermark, and six scenes went black whenever `i.ibb.co`
+did — Penny alone was preloaded by `BurialScene`, `DowntownScene`,
+`FiftyFourthScene`, `HomeScene`, `HouseScene` and `PresentScene`.
+
+Drawing an animal is not drawing a person, and the thing that decides whether
+it reads is **which way it faces**. A quadruped in profile is a barrel and four
+legs, and points none of what you recognise — eyes, ears, muzzle — at the
+player; the first attempt gave a deer, a corgi with a bag, and a radiator. The
+dogs and the cat face front like every other character in the game, and are
+built out of the features in that order: ears first, then the mask or stripes,
+then the muzzle. Bojji's snout drops *below* the skull rather than sitting as a
+dark patch inside it, which is the single pixel-level change that turned him
+from a bear into a dog. The hens are the exception and stay in profile, because
+a chicken is a silhouette — crest, beak, wattle, tail — and front-on it is a
+feathered ball.
+
+One Phaser detail that bit repeatedly: `g.beginPath()` / `g.fill()` diagonals
+are **antialiased**, which at 20 pixels across turns a triangular ear into a
+grey smear, and in the dog's case into an antler. Everything curved or angled
+in these sprites is stacked `fillRect` rows.
+
+Penny is the hardest of the seven and took several passes, all of which are
+worth knowing about because the next black dog will hit the same three walls.
+Her ears go **on top of the skull and flush with its sides**, drawn after it so
+their last rows overlap the crown — Lychee's shape exactly, a dark rim round a
+lighter inner, just taller. Set beside the head rather than on it, they read as
+a pair of raised arms however carefully they taper and however small the gap at
+the temple. Her head has to be **black all the way down with the tan cut back
+into it** — pips, a ring round each eye, the cheeks, the muzzle — because
+laying a tan lower half under a black upper one gives two stacked bars rather
+than a face. And on a black dog every feature has to be drawn in something
+*lighter* than the ground: a dark nose on a dark muzzle is invisible, so hers
+sits on the cream blaze.
+
+Six of the seven walk (`walkCycle`, per "Walk cycles" above). Lychee does not:
+she is drawn sitting, and a cat that walks sitting down is worse than one that
+sits still.
 
 ### Gotchas that build and test clean
 

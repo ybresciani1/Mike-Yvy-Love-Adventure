@@ -5,6 +5,8 @@ import { SCENES } from './scenes/index.js';
 import { installTouchControls } from './ui/touch.js';
 import { installAudioControls } from './ui/audioControls.js';
 import { installAudioUnlock } from './audio/context.js';
+import { ContactShadows } from './fx/contactShadows.js';
+import { WalkCycles } from './fx/walkCycles.js';
 
 // A phone makes no sound until the player touches the screen, and the permission
 // only lasts as long as the gesture itself — by the time Phaser has processed a
@@ -18,6 +20,15 @@ export const gameConfig = {
     height: GAME_HEIGHT,
     parent: 'game-container',
     physics: { default: 'arcade', arcade: { debug: false } },
+    // Phaser installs a scene plugin into every scene it boots, which is how the
+    // shadows and the walk cycles reach all 38 of them without a line in any of
+    // them. See src/fx/contactShadows.js and src/fx/walkCycles.js.
+    plugins: {
+        scene: [
+            { key: 'ContactShadows', plugin: ContactShadows, mapping: 'contactShadows' },
+            { key: 'WalkCycles', plugin: WalkCycles, mapping: 'walkCycles' }
+        ]
+    },
     scene: SCENES,
     pixelArt: true
 };

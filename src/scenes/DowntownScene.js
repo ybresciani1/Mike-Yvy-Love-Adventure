@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
-import { REMOTE_IMAGES } from '../assets.js';
 import { playSound } from '../audio/sfx.js';
 import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
@@ -8,7 +7,6 @@ import { takePhoto } from '../ui/scrapbook.js';
 
 export class DowntownScene extends Phaser.Scene {
     constructor() { super('DowntownScene'); }
-    preload() { this.load.image('penny_custom', REMOTE_IMAGES.penny); }
     create() {
         // --- sky ---------------------------------------------------------------
         // Banded rather than one flat blue, so the horizon reads as further away.

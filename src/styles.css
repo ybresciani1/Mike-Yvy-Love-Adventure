@@ -59,6 +59,28 @@ body {
     0% { transform: translate(0, 0); }
     100% { transform: translate(-100%, 0); }
 }
+/*
+ * The lighting pass: a falloff into the corners, so the frame has a middle.
+ *
+ * It sits above the canvas and below #ui-layer, so it falls on the game without
+ * touching the dialogue box, and inside #game-container, so it scales down with
+ * the frame on a phone instead of vignetting the desk the game is sitting on.
+ *
+ * Darkening only. A warm key light in the corner to match the one every sprite
+ * is shaded for was the obvious companion to this, and it has to go: over a
+ * bright room it does nothing, and over a night scene it is a visible smudge on
+ * the black.
+ */
+#scene-vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: radial-gradient(ellipse 80% 88% at 50% 45%,
+        rgba(0, 0, 0, 0) 46%,
+        rgba(0, 0, 0, 0.10) 73%,
+        rgba(0, 0, 0, 0.30) 100%);
+}
 #ui-layer {
     position: absolute;
     bottom: 20px;

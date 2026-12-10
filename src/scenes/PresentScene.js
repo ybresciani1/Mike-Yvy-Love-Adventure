@@ -3,24 +3,14 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { playBlueTheme } from '../audio/music.js';
 import { playSound } from '../audio/sfx.js';
 import { showDialogue } from '../ui/dialogue.js';
-import { REMOTE_IMAGES } from '../assets.js';
 import { getAlbum, photoCount, takePhoto, TOTAL_PHOTOS, PHOTOS_PER_PAGE } from '../ui/scrapbook.js';
 
 export class PresentScene extends Phaser.Scene {
     constructor() { super('PresentScene'); }
 
-    // Penny and the rest of the animals appear in the photographs, and they are
-    // remote images rather than generated textures — so this scene has to be
-    // able to load them too, not rely on an earlier scene having done it.
-    preload() {
-        this.load.image('penny_custom', REMOTE_IMAGES.penny);
-        this.load.image('bojji_custom', REMOTE_IMAGES.bojji);
-        this.load.image('lychee_custom', REMOTE_IMAGES.lychee);
-        this.load.image('peaches_custom', REMOTE_IMAGES.peaches);
-        this.load.image('riot_custom', REMOTE_IMAGES.riot);
-        this.load.image('beyonce_custom', REMOTE_IMAGES.beyonce);
-        this.load.image('snow_custom', REMOTE_IMAGES.snow);
-    }
+    // Penny and the rest of the animals appear in the photographs, and every
+    // one of them is a drawn texture now, so this scene needs no preload at
+    // all: the album shows them whether or not the player came the long way.
 
     create() {
         this.cameras.main.setBackgroundColor('#1b2a49');

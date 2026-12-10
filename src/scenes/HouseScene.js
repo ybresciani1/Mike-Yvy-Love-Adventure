@@ -1,13 +1,11 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
-import { REMOTE_IMAGES } from '../assets.js';
 import { showDialogue } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 
 export class HouseScene extends Phaser.Scene {
     constructor() { super('HouseScene'); }
-    preload() { this.load.image('penny_custom', REMOTE_IMAGES.penny); }
     create() {
         this.cameras.main.setBackgroundColor('#8d6e63');
         // Painted wall above the picture rail, boards below it.
@@ -57,7 +55,7 @@ export class HouseScene extends Phaser.Scene {
         this.player = new Player(this, 100, 300); this.player.setTexture(outfit);
         this.yvy = this.add.sprite(200, 300, 'yvy');
         this.aiden = this.add.sprite(604, 330, 'aiden');
-        this.penny = this.add.sprite(690, 420, 'penny_custom'); this.penny.setDisplaySize(20, 20);
+        this.penny = this.add.sprite(690, 420, 'penny');
         this.tweens.add({ targets: this.aiden, y: 290, duration: 300, yoyo: true, repeat: -1 });
         this.tweens.add({ targets: this.penny, x: 706, duration: 400, yoyo: true, repeat: -1 });
         this.cursors = this.input.keyboard.createCursorKeys();
@@ -73,7 +71,7 @@ export class HouseScene extends Phaser.Scene {
                                 { texture: this.player.texture.key, x: -24, y: 0 },
                                 { texture: 'yvy', x: -4, y: 0 },
                                 { texture: 'aiden', x: 14, y: 6, scale: 0.85 },
-                                { texture: 'penny_custom', x: 34, y: 16, size: [22, 22] },
+                                { texture: 'penny', x: 34, y: 16 },
                                 { texture: 'toy_dino', x: -42, y: 16 }
                             ]
                         });

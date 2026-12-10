@@ -13,12 +13,14 @@ export const sceneFiles = () =>
         .filter((f) => f.endsWith('.js') && f !== 'index.js');
 
 /**
- * Records every texture generateTextures() draws, without needing Phaser: the
+ * Runs the one texture pass without Phaser and records what came out of it: the
  * Graphics object is a proxy whose drawing calls are no-ops and whose
- * generateTexture() calls are captured.
+ * generateTexture() calls are captured, and the scene's AnimationManager is
+ * stubbed the same way so the walk cycles it registers are captured too.
  */
-export function collectTextures() {
+export function collectGenerated() {
     const textures = [];
+    const anims = [];
     const graphics = new Proxy(
         {},
         {
@@ -30,8 +32,19 @@ export function collectTextures() {
             }
         }
     );
-    generateTextures({ make: { graphics: () => graphics } });
-    return textures;
+    generateTextures({
+        make: { graphics: () => graphics },
+        anims: {
+            exists: (key) => anims.some((a) => a.key === key),
+            create: (config) => anims.push(config)
+        }
+    });
+    return { textures, anims };
+}
+
+/** Every texture generateTextures() draws. */
+export function collectTextures() {
+    return collectGenerated().textures;
 }
 
 /** Minimal stand-in for the parts of the WebAudio API the game touches. */

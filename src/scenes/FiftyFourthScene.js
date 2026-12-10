@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
-import { REMOTE_IMAGES } from '../assets.js';
 import { playSound } from '../audio/sfx.js';
 import { stopMusic, playLeFestinTheme, playBattleTheme } from '../audio/music.js';
 import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
@@ -46,7 +45,6 @@ const STRIKE = 112; // where a block meets the sabers, in panel coordinates
 export class FiftyFourthScene extends Phaser.Scene {
     constructor() { super('FiftyFourthScene'); }
 
-    preload() { this.load.image('penny_custom', REMOTE_IMAGES.penny); }
 
     create() {
         this.cameras.main.setBackgroundColor('#241d2c');
@@ -178,8 +176,7 @@ export class FiftyFourthScene extends Phaser.Scene {
         this.add.image(150, 520, 'dog_bowls').setScale(0.9);
         this.add.ellipse(150, 552, 74, 34, 0x6a4a3a);
         this.add.ellipse(150, 550, 64, 26, 0x8a6a52);
-        this.penny = this.add.sprite(150, 544, 'penny_custom').setDepth(19);
-        this.penny.setDisplaySize(26, 26);
+        this.penny = this.add.sprite(150, 544, 'penny').setDepth(19);
         // Her pottering about by the bowls — stopped the moment she has somewhere to be,
         // or it would drag her back here however far she has walked.
         this.pennyIdle = this.tweens.add({ targets: this.penny, x: 158, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -497,7 +494,7 @@ export class FiftyFourthScene extends Phaser.Scene {
                     { texture: 'vr_headset', x: -16, y: -2, scale: 0.7 },
                     { texture: 'yvy', x: 10, y: 8 },
                     { texture: 'saber_blue', x: 28, y: 2, scale: 0.7 },
-                    { texture: 'penny_custom', x: 44, y: 18, size: [22, 22] }
+                    { texture: 'penny', x: 44, y: 18 }
                 ]
             });
             this.narrate([

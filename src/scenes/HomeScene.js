@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
-import { REMOTE_IMAGES } from '../assets.js';
 import { playRomanticTheme } from '../audio/music.js';
 import { showDialogue } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
@@ -15,16 +14,6 @@ import { takePhoto } from '../ui/scrapbook.js';
  */
 export class HomeScene extends Phaser.Scene {
     constructor() { super('HomeScene'); }
-    preload() {
-        this.load.image('riot_custom', REMOTE_IMAGES.riot);
-        this.load.image('snow_custom', REMOTE_IMAGES.snow);
-        this.load.image('beyonce_custom', REMOTE_IMAGES.beyonce);
-        this.load.image('penny_custom', REMOTE_IMAGES.penny);
-        this.load.image('bojji_custom', REMOTE_IMAGES.bojji);
-        this.load.image('peaches_custom', REMOTE_IMAGES.peaches);
-        this.load.image('lychee_custom', REMOTE_IMAGES.lychee);
-    }
-
     create() {
         this.cameras.main.setBackgroundColor('#7ec0ee');
         this.buildSky();
@@ -197,18 +186,15 @@ export class HomeScene extends Phaser.Scene {
         this.mom = this.add.sprite(408, 428, 'yvy_mom').setDepth(10);
         this.aiden = this.add.sprite(466, 436, 'aiden_older').setDepth(10);
 
-        this.lychee = this.add.sprite(210, 380, 'lychee_custom').setDepth(9);
-        this.lychee.setDisplaySize(24, 24);
-        this.bojji = this.add.sprite(560, 400, 'bojji_custom').setDepth(9);
-        this.bojji.setDisplaySize(48, 48);
-        this.peaches = this.add.sprite(360, 490, 'peaches_custom').setDepth(11);
-        this.peaches.setDisplaySize(32, 32);
-        this.riot = this.add.sprite(200, 528, 'riot_custom').setDepth(9);
-        this.riot.setDisplaySize(32, 32);
-        this.beyonce = this.add.sprite(300, 552, 'beyonce_custom').setDepth(9);
-        this.beyonce.setDisplaySize(32, 32);
-        this.snow = this.add.sprite(500, 536, 'snow_custom').setDepth(9);
-        this.snow.setDisplaySize(32, 32);
+        // Drawn sprites, so no setDisplaySize: they are already in proportion
+        // to the people around them, and squaring them off would squash the
+        // hens' crests and stretch the cat.
+        this.lychee = this.add.sprite(210, 380, 'lychee').setDepth(9);
+        this.bojji = this.add.sprite(560, 400, 'bojji').setDepth(9);
+        this.peaches = this.add.sprite(360, 490, 'peaches').setDepth(11);
+        this.riot = this.add.sprite(200, 528, 'riot').setDepth(9);
+        this.beyonce = this.add.sprite(300, 552, 'beyonce').setDepth(9);
+        this.snow = this.add.sprite(500, 536, 'snow').setDepth(9);
 
         this.tweens.add({
             targets: [this.riot, this.beyonce, this.snow], x: '+=20', y: '+=10',
@@ -244,9 +230,8 @@ export class HomeScene extends Phaser.Scene {
     }
 
     /**
-     * Everybody who lives here, in the courtyard, in one frame. The animals are
-     * the downloaded images rather than drawn sprites, so the album has to be
-     * able to load them itself — PresentScene.preload does.
+     * Everybody who lives here, in the courtyard, in one frame. Every one of
+     * them is a drawn sprite, so the album needs nothing loaded to show it.
      */
     photographTheHousehold() {
         takePhoto({
@@ -262,12 +247,12 @@ export class HomeScene extends Phaser.Scene {
                 { texture: 'yvy', x: -10, y: 0 },
                 { texture: 'yvy_mom', x: 8, y: 0 },
                 { texture: 'aiden_older', x: 26, y: 2 },
-                { texture: 'bojji_custom', x: 52, y: 14, size: [26, 26] },
-                { texture: 'lychee_custom', x: -52, y: 14, size: [18, 18] },
-                { texture: 'peaches_custom', x: -34, y: 20, size: [20, 20] },
-                { texture: 'riot_custom', x: -72, y: 26, size: [14, 14] },
-                { texture: 'beyonce_custom', x: 16, y: 30, size: [14, 14] },
-                { texture: 'snow_custom', x: 74, y: 28, size: [14, 14] }
+                { texture: 'bojji', x: 52, y: 14 },
+                { texture: 'lychee', x: -52, y: 16 },
+                { texture: 'peaches', x: -34, y: 16 },
+                { texture: 'riot', x: -72, y: 14 },
+                { texture: 'beyonce', x: 16, y: 14 },
+                { texture: 'snow', x: 74, y: 14 }
             ]
         });
     }

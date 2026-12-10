@@ -1,4 +1,5 @@
 import { COLORS } from '../constants.js';
+import { walkAnimKey, walkFrameKeys, WALK_SUFFIXES, WALK_FRAME_RATE } from '../fx/keys.js';
 
 export function generateTextures(scene) {
     const g = scene.make.graphics();
@@ -16,6 +17,20 @@ export function generateTextures(scene) {
         g.fillStyle(color, 1);
         g.fillRect(x, y, w, h);
     };
+
+    // --- CONTACT SHADOW ----------------------------------------------------
+    // The one texture that isn't a thing in the world. src/fx/contactShadows.js
+    // parks a copy under every character so they stand on the floor instead of
+    // hovering above it. The soft edge comes from stacking ellipses at a low
+    // alpha: each one darkens only what falls inside it, so the middle builds up
+    // while the rim stays faint. A blur would be the obvious way to do this, and
+    // Phaser's Graphics has no such thing.
+    g.clear();
+    for (let i = 12; i > 0; i--) {
+        g.fillStyle(0x05060a, 0.075);
+        g.fillEllipse(32, 12, 4 + i * 5, 2 + i * 1.8);
+    }
+    g.generateTexture('contact_shadow', 64, 24);
 
     const SKIN = 0xffdbac;
     const SKIN_SHADE = 0xe3b98c;
@@ -59,16 +74,60 @@ export function generateTextures(scene) {
         fillRect(9, 4, 14, 1, shade);
     };
 
+    // --- THE WALK CYCLE -----------------------------------------------------
+    // Mike and Yvy are each drawn three times: standing, mid-stride on the left
+    // foot, mid-stride on the right. `stride` is the only thing that tells the
+    // three apart, and the limb helpers below are the only things that read it,
+    // so an outfit is still described exactly once. Wrap its drawing in
+    // `walkCycle` and the two extra frames fall out of the same code.
+    //
+    // 0 is standing, -1 the left foot leading, +1 the right. Every offset is
+    // zero at 0, so a figure that never walks is drawn precisely as before.
+    let stride = 0;
+
+    /** True while this frame is the one where `side` ('l' or 'r') is leading. */
+    const stepping = (side) => stride === (side === 'l' ? -1 : 1);
+
+    /**
+     * How far a limb on `side` has swung out from the body this frame.
+     *
+     * The leading foot moves a pixel away from the midline and lifts a row. The
+     * leg above it gives up that row to the bend of the knee rather than sliding
+     * up with it, which is what keeps the hip attached to the torso.
+     */
+    const swing = (side) => (stepping(side) ? (side === 'l' ? -1 : 1) : 0);
+    const lift = (side) => (stepping(side) ? 1 : 0);
+
+    /**
+     * Draw a character standing and on both feet, and remember it needs an
+     * animation. The standing frame keeps the plain key, so nothing that already
+     * asks for 'mike' has to change.
+     */
+    const walkers = [];
+    const walkCycle = (key, draw, w = 32, h = 32) => {
+        for (const [suffix, pose] of [['', 0], [WALK_SUFFIXES[0], -1], [WALK_SUFFIXES[1], 1]]) {
+            stride = pose;
+            g.clear();
+            draw();
+            g.generateTexture(key + suffix, w, h);
+        }
+        stride = 0;
+        walkers.push(key);
+    };
+
     /** Torso, sleeves and hands. Returns nothing; call before legs. */
     const drawTorso = (shirt, shade, { hi = null, skin = SKIN } = {}) => {
+        // The arms swing opposite each other, one hand rising as the other
+        // drops. The sleeve stretches to reach the hand rather than moving with
+        // it, which keeps the shoulder where the shoulder belongs.
         fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
         fillRect(10, 17, 12, 9, shirt);
         fillRect(20, 17, 2, 9, shade);
         if (hi !== null) fillRect(11, 19, 1, 5, hi);
-        fillRect(7, 17, 3, 6, shirt); // sleeves
-        fillRect(22, 17, 3, 6, shade);
-        fillRect(7, 23, 3, 3, skin); // hands
-        fillRect(22, 23, 3, 3, SKIN_SHADE);
+        fillRect(7, 17, 3, 6 + stride, shirt); // sleeves
+        fillRect(22, 17, 3, 6 - stride, shade);
+        fillRect(7, 23 + stride, 3, 3, skin); // hands
+        fillRect(22, 23 - stride, 3, 3, SKIN_SHADE);
     };
 
     /**
@@ -106,10 +165,75 @@ export function generateTextures(scene) {
 
     /** Legs and shoes, drawn from the belt line down to the bottom row. */
     const drawLegs = (pants, pantsShade, shoe, shoeShade) => {
-        fillRect(11, 26, 4, 5, pants);
-        fillRect(17, 26, 4, 5, pantsShade);
-        fillRect(10, 31, 5, 1, shoe);
-        fillRect(17, 31, 5, 1, shoeShade);
+        fillRect(11 + swing('l'), 26, 4, 5 - lift('l'), pants);
+        fillRect(17 + swing('r'), 26, 4, 5 - lift('r'), pantsShade);
+        fillRect(10 + swing('l'), 31 - lift('l'), 5, 1, shoe);
+        fillRect(17 + swing('r'), 31 - lift('r'), 5, 1, shoeShade);
+    };
+
+    // The other three ways the cast's legs are built. Every one of them poses
+    // itself off `stride` the same way `drawLegs` does, which is the whole
+    // reason they exist: before the walk cycle each of these was four lines
+    // copied into the outfit that needed them, and four lines copied nine times
+    // is four lines that cannot learn to move.
+
+    /**
+     * Bare legs ending in a heel: Yvy's three dresses.
+     *
+     * The red one's hem is a row longer, leaving a single row of leg beneath
+     * it. That one lifts bodily instead of giving a row to the bend of the
+     * knee, having no row to give.
+     */
+    const drawHeeledLegs = (legY, legH) => {
+        for (const [side, legX, heelX, leg, heel] of [
+            ['l', 12, 11, SKIN, 0x212121],
+            ['r', 17, 17, SKIN_SHADE, 0x121212]
+        ]) {
+            const up = lift(side);
+            const tall = legH > 1;
+            fillRect(legX + swing(side), tall ? legY : legY - up, 3, tall ? legH - up : legH, leg);
+            fillRect(heelX + swing(side), 31 - up, 4, 1, heel);
+        }
+    };
+
+    /** Bare legs in flat trainers: Mike's two tank-top outfits. */
+    const drawBareLegs = (shoe, shoeShade) => {
+        fillRect(11 + swing('l'), 29, 4, 2 - lift('l'), SKIN);
+        fillRect(17 + swing('r'), 29, 4, 2 - lift('r'), SKIN_SHADE);
+        fillRect(10 + swing('l'), 31 - lift('l'), 5, 1, shoe);
+        fillRect(17 + swing('r'), 31 - lift('r'), 5, 1, shoeShade);
+    };
+
+    /** Leggings over high-tops: the hike and the flower fields. */
+    const drawLeggings = (leg, legShade, shoe, shoeShade, sole, soleShade) => {
+        fillRect(11 + swing('l'), 26, 4, 4 - lift('l'), leg);
+        fillRect(17 + swing('r'), 26, 4, 4 - lift('r'), legShade);
+        fillRect(10 + swing('l'), 30 - lift('l'), 5, 2, shoe);
+        fillRect(17 + swing('r'), 30 - lift('r'), 5, 2, shoeShade);
+        fillRect(10 + swing('l'), 31 - lift('l'), 5, 1, sole);
+        fillRect(17 + swing('r'), 31 - lift('r'), 5, 1, soleShade);
+    };
+
+    /**
+     * Yvy's narrower arms, two pixels wide at her shoulders. `h` is the sleeve
+     * and `handY` where the hand starts, which the longer-sleeved red dress
+     * moves down a row.
+     */
+    const drawYvyArms = (lit, shade, h, handY) => {
+        fillRect(9, 17, 2, h + stride, lit);
+        fillRect(21, 17, 2, h - stride, shade);
+        fillRect(9, handY + stride, 2, 2, SKIN);
+        fillRect(21, handY - stride, 2, 2, SKIN_SHADE);
+    };
+
+    /** Sleeves to the wrist with a cuff at the end: the two sweatshirts. */
+    const drawCuffedArms = (lit, shade, cuff, h = 7) => {
+        fillRect(7, 17, 3, h + stride, lit);
+        fillRect(22, 17, 3, h - stride, shade);
+        fillRect(7, 16 + h + stride, 3, 1, cuff); // cuffs
+        fillRect(22, 16 + h - stride, 3, 1, cuff);
+        fillRect(7, 17 + h + stride, 3, 2, SKIN);
+        fillRect(22, 17 + h - stride, 3, 2, SKIN_SHADE);
     };
 
     const HAIR = 0x4a3b2a;
@@ -212,79 +336,79 @@ export function generateTextures(scene) {
     };
 
     // --- MIKE (standard: blue tee and jeans) ---
-    g.clear();
-    drawMikeFace(5);
-    drawMikeHair();
-    drawTorso(0x3498db, 0x2f86c4, { hi: 0x5dade2 });
-    fillRect(13, 17, 6, 2, 0x2980b9); // collar
-    fillRect(10, 26, 12, 1, 0x2c2c2c); // belt
-    drawLegs(0x34495e, 0x2c3e50, 0xecf0f1, 0xd5dbdb);
-    g.generateTexture('mike', 32, 32);
+    walkCycle('mike', () => {
+        drawMikeFace(5);
+        drawMikeHair();
+        drawTorso(0x3498db, 0x2f86c4, { hi: 0x5dade2 });
+        fillRect(13, 17, 6, 2, 0x2980b9); // collar
+        fillRect(10, 26, 12, 1, 0x2c2c2c); // belt
+        drawLegs(0x34495e, 0x2c3e50, 0xecf0f1, 0xd5dbdb);
+    });
 
     // ...and with the wolf cut.
-    g.clear();
-    drawMikeFace(5);
-    drawMikeWolfHair();
-    drawTorso(0x3498db, 0x2f86c4, { hi: 0x5dade2 });
-    fillRect(13, 17, 6, 2, 0x2980b9); // collar
-    fillRect(10, 26, 12, 1, 0x2c2c2c); // belt
-    drawLegs(0x34495e, 0x2c3e50, 0xecf0f1, 0xd5dbdb);
-    drawMikeWolfNape();
-    g.generateTexture('mike_long', 32, 32);
+    walkCycle('mike_long', () => {
+        drawMikeFace(5);
+        drawMikeWolfHair();
+        drawTorso(0x3498db, 0x2f86c4, { hi: 0x5dade2 });
+        fillRect(13, 17, 6, 2, 0x2980b9); // collar
+        fillRect(10, 26, 12, 1, 0x2c2c2c); // belt
+        drawLegs(0x34495e, 0x2c3e50, 0xecf0f1, 0xd5dbdb);
+        drawMikeWolfNape();
+    });
 
     // --- MIKE (business suit) ---
-    g.clear();
-    drawMikeFace(5);
-    drawMikeHair();
-    drawTorso(0x2c3e50, 0x22303d);
-    fillRect(14, 17, 4, 9, 0xf4f6f7); // shirt placket
-    fillRect(15, 18, 2, 7, 0xc0392b); // tie
-    fillRect(15, 25, 2, 1, 0x96281b); // tie tip
-    fillRect(13, 17, 1, 4, 0x22303d); // lapels
-    fillRect(18, 17, 1, 4, 0x1a242f);
-    drawPixel(12, 20, 0xf1c40f); // pocket square
-    drawLegs(0x2c3e50, 0x22303d, 0x1b1b1b, 0x121212);
-    g.generateTexture('mike_suit', 32, 32);
+    walkCycle('mike_suit', () => {
+        drawMikeFace(5);
+        drawMikeHair();
+        drawTorso(0x2c3e50, 0x22303d);
+        fillRect(14, 17, 4, 9, 0xf4f6f7); // shirt placket
+        fillRect(15, 18, 2, 7, 0xc0392b); // tie
+        fillRect(15, 25, 2, 1, 0x96281b); // tie tip
+        fillRect(13, 17, 1, 4, 0x22303d); // lapels
+        fillRect(18, 17, 1, 4, 0x1a242f);
+        drawPixel(12, 20, 0xf1c40f); // pocket square
+        drawLegs(0x2c3e50, 0x22303d, 0x1b1b1b, 0x121212);
+    });
 
     // ...and with the wolf cut.
-    g.clear();
-    drawMikeFace(5);
-    drawMikeWolfHair();
-    drawTorso(0x2c3e50, 0x22303d);
-    fillRect(14, 17, 4, 9, 0xf4f6f7); // shirt placket
-    fillRect(15, 18, 2, 7, 0xc0392b); // tie
-    fillRect(15, 25, 2, 1, 0x96281b); // tie tip
-    fillRect(13, 17, 1, 4, 0x22303d); // lapels
-    fillRect(18, 17, 1, 4, 0x1a242f);
-    drawPixel(12, 20, 0xf1c40f); // pocket square
-    drawLegs(0x2c3e50, 0x22303d, 0x1b1b1b, 0x121212);
-    drawMikeWolfNape();
-    g.generateTexture('mike_suit_long', 32, 32);
+    walkCycle('mike_suit_long', () => {
+        drawMikeFace(5);
+        drawMikeWolfHair();
+        drawTorso(0x2c3e50, 0x22303d);
+        fillRect(14, 17, 4, 9, 0xf4f6f7); // shirt placket
+        fillRect(15, 18, 2, 7, 0xc0392b); // tie
+        fillRect(15, 25, 2, 1, 0x96281b); // tie tip
+        fillRect(13, 17, 1, 4, 0x22303d); // lapels
+        fillRect(18, 17, 1, 4, 0x1a242f);
+        drawPixel(12, 20, 0xf1c40f); // pocket square
+        drawLegs(0x2c3e50, 0x22303d, 0x1b1b1b, 0x121212);
+        drawMikeWolfNape();
+    });
 
     // --- MIKE (smart casual: grey henley) ---
-    g.clear();
-    drawMikeFace(5);
-    drawMikeHair();
-    drawTorso(0x95a5a6, 0x7f8c8d, { hi: 0xbdc3c7 });
-    fillRect(15, 17, 2, 4, 0x7f8c8d); // placket
-    drawPixel(15, 18, 0xecf0f1); // buttons
-    drawPixel(15, 20, 0xecf0f1);
-    fillRect(10, 26, 12, 1, 0x5d4037); // belt
-    drawLegs(0x1a237e, 0x151c66, 0xf5f5f5, 0xdcdcdc);
-    g.generateTexture('mike_casual', 32, 32);
+    walkCycle('mike_casual', () => {
+        drawMikeFace(5);
+        drawMikeHair();
+        drawTorso(0x95a5a6, 0x7f8c8d, { hi: 0xbdc3c7 });
+        fillRect(15, 17, 2, 4, 0x7f8c8d); // placket
+        drawPixel(15, 18, 0xecf0f1); // buttons
+        drawPixel(15, 20, 0xecf0f1);
+        fillRect(10, 26, 12, 1, 0x5d4037); // belt
+        drawLegs(0x1a237e, 0x151c66, 0xf5f5f5, 0xdcdcdc);
+    });
 
     // ...and with the wolf cut.
-    g.clear();
-    drawMikeFace(5);
-    drawMikeWolfHair();
-    drawTorso(0x95a5a6, 0x7f8c8d, { hi: 0xbdc3c7 });
-    fillRect(15, 17, 2, 4, 0x7f8c8d); // placket
-    drawPixel(15, 18, 0xecf0f1); // buttons
-    drawPixel(15, 20, 0xecf0f1);
-    fillRect(10, 26, 12, 1, 0x5d4037); // belt
-    drawLegs(0x1a237e, 0x151c66, 0xf5f5f5, 0xdcdcdc);
-    drawMikeWolfNape();
-    g.generateTexture('mike_casual_long', 32, 32);
+    walkCycle('mike_casual_long', () => {
+        drawMikeFace(5);
+        drawMikeWolfHair();
+        drawTorso(0x95a5a6, 0x7f8c8d, { hi: 0xbdc3c7 });
+        fillRect(15, 17, 2, 4, 0x7f8c8d); // placket
+        drawPixel(15, 18, 0xecf0f1); // buttons
+        drawPixel(15, 20, 0xecf0f1);
+        fillRect(10, 26, 12, 1, 0x5d4037); // belt
+        drawLegs(0x1a237e, 0x151c66, 0xf5f5f5, 0xdcdcdc);
+        drawMikeWolfNape();
+    });
 
     // --- YVY (long hair, pink dress) ---
     const YVY_HAIR = 0x14141a; // black, with a blue sheen where the light hits
@@ -328,27 +452,21 @@ export function generateTextures(scene) {
         fillRect(21, 16, 3, 3, YVY_HAIR_SHADE);
         fillRect(9, 4, 14, 1, YVY_HAIR_SHADE);
     };
-    g.clear();
-    drawYvyFace(5);
-    drawYvyHair();
-    fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
-    fillRect(11, 17, 10, 8, 0xe91e63); // bodice
-    fillRect(19, 17, 2, 8, 0xc2185b);
-    fillRect(12, 18, 1, 4, 0xf06292);
-    fillRect(11, 17, 10, 1, 0xf8bbd0); // neckline
-    fillRect(11, 24, 10, 1, 0xad1457); // waist
-    fillRect(10, 25, 12, 4, 0xe91e63); // skirt
-    fillRect(19, 25, 3, 4, 0xc2185b);
-    fillRect(10, 28, 12, 1, 0xad1457); // hem
-    fillRect(9, 17, 2, 6, SKIN); // bare arms
-    fillRect(21, 17, 2, 6, SKIN_SHADE);
-    fillRect(9, 23, 2, 2, SKIN);
-    fillRect(21, 23, 2, 2, SKIN_SHADE);
-    fillRect(12, 29, 3, 2, SKIN); // legs
-    fillRect(17, 29, 3, 2, SKIN_SHADE);
-    fillRect(11, 31, 4, 1, 0x212121); // heels
-    fillRect(17, 31, 4, 1, 0x121212);
-    g.generateTexture('yvy', 32, 32);
+    walkCycle('yvy', () => {
+        drawYvyFace(5);
+        drawYvyHair();
+        fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
+        fillRect(11, 17, 10, 8, 0xe91e63); // bodice
+        fillRect(19, 17, 2, 8, 0xc2185b);
+        fillRect(12, 18, 1, 4, 0xf06292);
+        fillRect(11, 17, 10, 1, 0xf8bbd0); // neckline
+        fillRect(11, 24, 10, 1, 0xad1457); // waist
+        fillRect(10, 25, 12, 4, 0xe91e63); // skirt
+        fillRect(19, 25, 3, 4, 0xc2185b);
+        fillRect(10, 28, 12, 1, 0xad1457); // hem
+        drawYvyArms(SKIN, SKIN_SHADE, 6, 23); // bare arms
+        drawHeeledLegs(29, 2);
+    });
 
     // --- AIDEN (child: bigger head, shorter body) ---
     g.clear();
@@ -713,7 +831,27 @@ export function generateTextures(scene) {
     drawPixel(26, 9, 0x6a6a6a);
     drawPixel(12, 25, 0x505050);
     g.generateTexture('pavement', 32, 32);
-    g.clear(); g.fillStyle(0x2e7d32, 1); g.fillRect(0, 0, 32, 32); g.fillStyle(0x1b5e20, 0.5); g.fillRect(0,30,32,2); g.generateTexture('grass', 32, 32);
+    // Lawn. A flat fill tiles into an obvious grid, so this is mottled and
+    // bladed — and every mark is placed by hand rather than at random, because a
+    // tile has to meet its own opposite edge seamlessly.
+    g.clear();
+    fillRect(0, 0, 32, 32, 0x2e7d32);
+    for (const [px, py, w] of [[3, 2, 7], [5, 3, 4], [19, 6, 9], [21, 7, 5],
+                               [8, 14, 6], [7, 15, 9], [24, 18, 7], [26, 19, 4],
+                               [1, 23, 8], [3, 24, 5], [14, 26, 9], [16, 27, 6]]) {
+        fillRect(px, py, w, 1, 0x34893a); // sun along the longer grass
+    }
+    for (const [px, py, w] of [[12, 4, 5], [13, 5, 3], [2, 11, 5], [1, 12, 7],
+                               [26, 11, 5], [27, 12, 3], [17, 16, 6], [19, 17, 4],
+                               [7, 21, 5], [6, 22, 3], [27, 26, 4], [28, 27, 3]]) {
+        fillRect(px, py, w, 1, 0x276d2b); // and the hollows between
+    }
+    for (const [px, py] of [[5, 7], [15, 9], [22, 3], [29, 8], [10, 18], [20, 22],
+                            [3, 28], [25, 30], [13, 31], [31, 15], [0, 17], [17, 0]]) {
+        drawPixel(px, py, 0x45a049); // blades
+        drawPixel(px + 1, py + 1, 0x1f5c23);
+    }
+    g.generateTexture('grass', 32, 32);
     // Roller case: shell with straps, a telescoping handle and wheels.
     g.clear();
     fillRect(6, 9, 20, 17, 0xcfd6da); // shell
@@ -800,7 +938,18 @@ export function generateTextures(scene) {
     g.fillStyle(0xd94f4f, 1);
     g.fillRect(10, 17, 3, 1); g.fillRect(19, 16, 3, 1); g.fillRect(15, 23, 3, 1);
     g.generateTexture('pizza_slice', 32, 32);
-    g.clear(); g.fillStyle(COLORS.pizza_sauce, 1); g.fillCircle(16,16,16); g.fillStyle(COLORS.pizza_crust, 1); g.fillCircle(16,16,12); g.generateTexture('pizza_logo', 32, 32);
+    // The shop's sign: a whole pie, crust and all, rather than two flat discs.
+    g.clear();
+    g.fillStyle(COLORS.pizza_crust, 1); g.fillCircle(16, 16, 16);
+    g.fillStyle(0xe0a32e, 1); g.fillCircle(16, 17, 15);
+    g.fillStyle(COLORS.pizza_sauce, 1); g.fillCircle(16, 16, 12);
+    g.fillStyle(0xf0c75e, 0.85); g.fillCircle(16, 16, 11); // cheese
+    g.fillStyle(0xd9a93c, 0.6); g.fillCircle(19, 19, 9);
+    for (const [px, py] of [[11, 11], [20, 10], [10, 20], [21, 19], [16, 16]]) {
+        g.fillStyle(0xa8232b, 1); g.fillCircle(px, py, 2.6); // pepperoni
+        g.fillStyle(0xc0392b, 1); g.fillCircle(px, py - 0.4, 2);
+    }
+    g.generateTexture('pizza_logo', 32, 32);
     // Chest of drawers with a lipped top and brass handles.
     g.clear();
     fillRect(0, 0, 64, 5, 0x8d6e63); // top with an overhang
@@ -832,8 +981,37 @@ export function generateTextures(scene) {
     fillRect(6, 28, 5, 4, 0x3e2723); // feet
     fillRect(53, 28, 5, 4, 0x3e2723);
     g.generateTexture('couch', 64, 32);
-    g.clear(); g.fillStyle(0x1b5e20, 1); g.fillRect(0,0,64,32); g.fillStyle(0x0a3d0a, 1); g.fillRect(0,0,10,32); g.fillRect(54,0,10,32); g.fillRect(0,0,64,10); g.generateTexture('couch_green', 64, 32); 
-    g.clear(); g.fillStyle(0x111111, 1); g.fillRect(0,0,64,40); g.fillStyle(0x444444, 1); g.fillRect(2,2,60,36); g.generateTexture('tv', 64, 40); 
+    // The green sofa: the same build as the one above, in velvet.
+    g.clear();
+    fillRect(0, 2, 64, 12, 0x2e7d32); // back
+    fillRect(0, 2, 64, 2, 0x43a047);
+    fillRect(2, 5, 28, 8, 0x388e3c); // back cushions
+    fillRect(34, 5, 28, 8, 0x388e3c);
+    fillRect(4, 14, 56, 11, 0x2e7d32); // seat
+    fillRect(4, 14, 27, 11, 0x35903a);
+    fillRect(33, 14, 27, 11, 0x35903a);
+    fillRect(4, 14, 56, 1, 0x4caf50);
+    fillRect(0, 4, 8, 22, 0x1b5e20); // arms
+    fillRect(56, 4, 8, 22, 0x14521a);
+    fillRect(0, 4, 8, 2, 0x2e7d32);
+    fillRect(4, 25, 56, 3, 0x14521a); // base rail
+    fillRect(6, 28, 5, 4, 0x3e2723); // feet
+    fillRect(53, 28, 5, 4, 0x3e2723);
+    g.generateTexture('couch_green', 64, 32);
+    // Flat screen: a thin bezel, a panel dark enough to be off but not a hole,
+    // and the diagonal window-reflection that is what actually reads as glass.
+    g.clear();
+    fillRect(26, 34, 12, 3, 0x2a2a2e); // neck
+    fillRect(18, 37, 28, 3, 0x1a1a1e); // foot
+    fillRect(0, 0, 64, 34, 0x16161a); // bezel
+    fillRect(0, 0, 64, 1, 0x3a3a42);
+    fillRect(0, 33, 64, 1, 0x08080a);
+    fillRect(3, 3, 58, 28, 0x20242e); // panel
+    fillRect(3, 3, 58, 1, 0x2b3240);
+    for (let i = 0; i < 10; i++) fillRect(8 + i * 2, 29 - i * 2, 6, 2, 0x2e3542); // reflection
+    for (let i = 0; i < 6; i++) fillRect(34 + i * 2, 29 - i * 2, 4, 2, 0x2a313d);
+    drawPixel(60, 32, 0x5bd1a0); // standby light
+    g.generateTexture('tv', 64, 40);
     // Lamp post: fluted column, curved arm and a lit head.
     g.clear();
     fillRect(14, 6, 4, 26, 0x4a4a52); // column
@@ -870,7 +1048,19 @@ export function generateTextures(scene) {
     fillRect(1, 36, 2, 4, 0x9aa5b1);
     g.generateTexture('door', 32, 48);
     g.clear(); g.fillStyle(COLORS.vr_headset, 1); g.fillRect(4, 10, 24, 12); g.fillStyle(0x000000, 1); g.fillRect(0, 14, 32, 4); g.fillStyle(0x00e5ff, 1); g.fillCircle(8, 16, 2); g.fillCircle(24, 16, 2); g.generateTexture('vr_headset', 32, 32);
-    g.clear(); g.fillStyle(0xffffff, 1); g.fillRect(0, 0, 96, 48); g.fillStyle(0xeeeeee, 1); g.fillRect(4, 4, 88, 40); g.generateTexture('conf_table', 96, 48);
+    // Boardroom table, from above: a white top with the corners knocked off, a
+    // sheen running along it and a dark edge so it has a thickness.
+    g.clear();
+    fillRect(2, 1, 92, 46, 0xc9ccd1); // edge
+    fillRect(4, 0, 88, 48, 0xc9ccd1);
+    fillRect(3, 3, 90, 42, 0xf7f8fa); // top
+    fillRect(5, 1, 86, 46, 0xf7f8fa);
+    fillRect(5, 2, 86, 2, 0xffffff); // light from above
+    fillRect(8, 5, 80, 1, 0xeceef1);
+    for (let i = 0; i < 26; i++) fillRect(14 + i * 2, 34 - i, 10, 1, 0xfdfdfe); // sheen
+    fillRect(3, 44, 90, 2, 0xdfe2e6); // the far edge in shadow
+    fillRect(5, 46, 86, 1, 0xb8bcc2);
+    g.generateTexture('conf_table', 96, 48);
     // Saloon in profile: sloped cabin, glazed windows, wheels with hubs.
     g.clear();
     g.fillStyle(0x1c2833, 1);
@@ -896,12 +1086,63 @@ export function generateTextures(scene) {
     g.fillStyle(0x004d5a, 1);
     g.fillRect(23, 1, 4, 2);
     g.generateTexture('uber_car', 64, 40);
-    g.clear(); g.fillStyle(0x5d4037, 1); g.fillRect(0, 0, 32, 16); g.generateTexture('casket', 32, 16);
-    g.clear(); g.fillStyle(0xeeeeee, 1); g.fillRect(0, 0, 64, 32); g.fillStyle(0xbbdefb, 1); g.fillRect(5, 5, 54, 22); g.generateTexture('hospital_bed', 64, 32);
-    g.clear(); g.fillStyle(0x8d6e63, 1); g.fillRect(0, 0, 32, 32); g.fillStyle(0x000000, 0.2); g.fillRect(2, 2, 28, 28); g.generateTexture('box', 32, 32);
-    g.clear(); g.fillStyle(0xff0000, 1); g.fillCircle(4,4,4); g.generateTexture('firework_red', 8, 8);
-    g.clear(); g.fillStyle(0x00ff00, 1); g.fillCircle(4,4,4); g.generateTexture('firework_green', 8, 8);
-    g.clear(); g.fillStyle(0x0000ff, 1); g.fillCircle(4,4,4); g.generateTexture('firework_blue', 8, 8);
+    // Casket: tapered sides, a lid seam down the length and two brass handles.
+    g.clear();
+    fillRect(2, 2, 28, 12, 0x4e342e);
+    fillRect(3, 1, 26, 14, 0x4e342e);
+    fillRect(3, 2, 26, 5, 0x6d4c41); // lid, catching the light
+    fillRect(4, 2, 24, 1, 0x8d6e63);
+    fillRect(3, 7, 26, 1, 0x3e2723); // seam
+    fillRect(3, 8, 26, 6, 0x5d4037);
+    fillRect(3, 13, 26, 2, 0x3a241c);
+    fillRect(8, 8, 3, 1, 0xc9a227); // handles
+    fillRect(21, 8, 3, 1, 0xc9a227);
+    g.generateTexture('casket', 32, 16);
+    // Hospital bed from above: pillow at the head, a turned-down blanket with a
+    // fold or two in it, and side rails.
+    g.clear();
+    fillRect(0, 0, 64, 32, 0xe7eaee); // frame
+    fillRect(0, 0, 64, 1, 0xf7f9fb);
+    fillRect(0, 30, 64, 2, 0xbfc5cc);
+    fillRect(3, 3, 58, 26, 0xfafbfc); // mattress
+    fillRect(5, 5, 13, 22, 0xffffff); // pillow
+    fillRect(5, 5, 13, 1, 0xd7dde3);
+    fillRect(6, 26, 11, 1, 0xd7dde3);
+    fillRect(20, 4, 39, 24, 0x9fc9ef); // blanket
+    fillRect(20, 4, 39, 2, 0xc2dffa); // turned-down edge
+    fillRect(20, 4, 2, 24, 0xb5d8f7);
+    fillRect(31, 6, 1, 20, 0x8ab8e2); // folds
+    fillRect(44, 6, 1, 20, 0x8ab8e2);
+    fillRect(57, 4, 2, 24, 0x7fb0dd);
+    fillRect(2, 1, 1, 30, 0xaeb5bd); // rails
+    fillRect(61, 1, 1, 30, 0xaeb5bd);
+    g.generateTexture('hospital_bed', 64, 32);
+    // Cardboard box, lid up: four flaps meeting in the middle, taped across.
+    g.clear();
+    fillRect(1, 1, 30, 30, 0x8d6a4a);
+    fillRect(1, 1, 30, 1, 0xb08a65);
+    fillRect(1, 30, 30, 1, 0x5c4530);
+    fillRect(3, 3, 26, 12, 0xa98060); // the two top flaps
+    fillRect(3, 17, 26, 12, 0xa07a5a);
+    fillRect(3, 15, 26, 2, 0x6f5238); // the gap between them
+    fillRect(14, 2, 4, 28, 0xd8cdbb); // tape
+    fillRect(14, 2, 1, 28, 0xe6ddcd);
+    g.generateTexture('box', 32, 32);
+    g.clear(); // a hot white core fading to colour, so a spark reads as burning
+    g.fillStyle(0xff2d2d, 0.55); g.fillCircle(4, 4, 4);
+    g.fillStyle(0xff2d2d, 1); g.fillCircle(4, 4, 2.6);
+    g.fillStyle(0xffd9c2, 1); g.fillCircle(4, 4, 1.3);
+    g.generateTexture('firework_red', 8, 8);
+    g.clear(); // a hot white core fading to colour, so a spark reads as burning
+    g.fillStyle(0x22e04a, 0.55); g.fillCircle(4, 4, 4);
+    g.fillStyle(0x22e04a, 1); g.fillCircle(4, 4, 2.6);
+    g.fillStyle(0xd9ffd2, 1); g.fillCircle(4, 4, 1.3);
+    g.generateTexture('firework_green', 8, 8);
+    g.clear(); // a hot white core fading to colour, so a spark reads as burning
+    g.fillStyle(0x2a6bff, 0.55); g.fillCircle(4, 4, 4);
+    g.fillStyle(0x2a6bff, 1); g.fillCircle(4, 4, 2.6);
+    g.fillStyle(0xcfe4ff, 1); g.fillCircle(4, 4, 1.3);
+    g.generateTexture('firework_blue', 8, 8);
     
     // Two filled tacos on a plate: folded shells, meat, lettuce, cheese, salsa
     // and a lime wedge.
@@ -1156,8 +1397,36 @@ export function generateTextures(scene) {
     g.fillRect(0, 6, 4, 1); g.fillRect(8, 6, 4, 1);
     g.generateTexture('ice_breath', 12, 12);
 
-    g.clear(); g.fillStyle(0x5d4037, 1); g.fillRect(6, 6, 20, 20); g.fillStyle(0x3e2723, 1); g.fillRect(6, 6, 20, 6); g.generateTexture('chair', 32, 32);
-    g.clear(); g.fillStyle(0xfff8e1, 1); g.fillRect(10, 8, 12, 16); g.fillStyle(0x000000, 1); g.fillRect(12, 10, 8, 2); g.generateTexture('menu', 32, 32);
+    // Dining chair from above: a slatted back at the top, a seat pad you can see
+    // the grain of, and four legs peeping out at the corners.
+    g.clear();
+    fillRect(7, 25, 3, 4, 0x3e2723); // back legs
+    fillRect(22, 25, 3, 4, 0x3e2723);
+    fillRect(6, 4, 20, 6, 0x4e342e); // backrest
+    fillRect(6, 4, 20, 1, 0x7a5a48);
+    fillRect(10, 5, 2, 4, 0x3e2723); // slats
+    fillRect(15, 5, 2, 4, 0x3e2723);
+    fillRect(20, 5, 2, 4, 0x3e2723);
+    fillRect(6, 9, 20, 1, 0x2f1d17);
+    fillRect(6, 10, 20, 16, 0x6d4c41); // seat
+    fillRect(7, 11, 18, 14, 0x7a5a48);
+    fillRect(7, 11, 18, 1, 0x8d6e63);
+    fillRect(24, 11, 1, 14, 0x5d4037);
+    fillRect(6, 24, 20, 2, 0x4e342e); // front rail
+    g.generateTexture('chair', 32, 32);
+    // Menu card: a leather cover folded open on a page of unreadable lines.
+    g.clear();
+    fillRect(8, 7, 16, 18, 0x4a2f22); // cover
+    fillRect(8, 7, 16, 1, 0x6b4733);
+    fillRect(9, 8, 14, 16, 0xfff8e1); // page
+    fillRect(16, 8, 1, 16, 0xe6d9b8); // the fold
+    fillRect(10, 10, 5, 2, 0x4a2f22); // headings
+    fillRect(18, 10, 4, 2, 0x4a2f22);
+    for (let i = 0; i < 4; i++) {
+        fillRect(10, 14 + i * 2, 5, 1, 0x9c8b66);
+        fillRect(18, 14 + i * 2, 4, 1, 0x9c8b66);
+    }
+    g.generateTexture('menu', 32, 32);
     // Potted palm: terracotta pot, soil, and fronds fanning from a centre stem
     // so it reads as a plant rather than a green blob.
     g.clear();
@@ -1180,7 +1449,21 @@ export function generateTextures(scene) {
     g.fillEllipse(13, 5, 5, 3);
     g.fillEllipse(19, 6, 4, 3);
     g.generateTexture('plant', 32, 32);
-    g.clear(); g.fillStyle(0x4e342e, 1); g.fillRect(4, 4, 24, 24); g.fillStyle(0x8d6e63, 1); g.fillRect(4, 4, 24, 8); g.generateTexture('host_stand', 32, 32);
+    // Host stand: a podium with the reservation book open on the slope of it.
+    g.clear();
+    fillRect(4, 6, 24, 22, 0x4e342e); // body
+    fillRect(4, 26, 24, 2, 0x2f1d17);
+    fillRect(26, 6, 2, 22, 0x3e2723); // the side away from the light
+    fillRect(4, 4, 24, 8, 0x6d4c41); // sloped top
+    fillRect(4, 4, 24, 1, 0x8d6e63);
+    fillRect(5, 5, 22, 6, 0xf3ead6); // the book
+    fillRect(15, 5, 1, 6, 0xd8ccb2);
+    fillRect(7, 7, 6, 1, 0x8a7a5c);
+    fillRect(7, 9, 5, 1, 0x8a7a5c);
+    fillRect(18, 7, 6, 1, 0x8a7a5c);
+    fillRect(18, 9, 4, 1, 0x8a7a5c);
+    fillRect(6, 14, 20, 1, 0x3e2723); // a lip, so the face isn't one slab
+    g.generateTexture('host_stand', 32, 32);
 
     // Modern hotel wall: warm greige with a fine grasscloth weave.
     g.clear();
@@ -1433,6 +1716,237 @@ export function generateTextures(scene) {
     g.fillStyle(0xbb8f74, 1); // tail, curled up
     g.fillRect(3, 12, 4, 2); g.fillRect(1, 8, 2, 5); g.fillRect(2, 6, 4, 2);
     g.generateTexture('generic_dog', 32, 32);
+
+    // --- THE HOUSEHOLD ON 54TH STREET ------------------------------------------
+    // Penny, Bojji, Peaches, Lychee and the three Polish hens. They used to be PNGs on
+    // an image host, which cost the two scenes they appear in a network round
+    // trip they could fail: when the host went down the whole courtyard came up
+    // black, because the loader never finished. Drawn here they load with
+    // everything else, they are the right art style instead of a blurry upscale
+    // with an opaque grey box behind it, and they pick up contact shadows and a
+    // walk cycle for free.
+    //
+    // All seven put their feet on the bottom row, like generic_dog above, so a
+    // scene can drop one anywhere and it stands on the floor.
+
+    // Bojji, Peaches and Lychee sit facing the camera, the way Mike, Yvy and
+    // everybody else in this game does. Drawn side-on they read as a deer, a
+    // corgi and a radiator: a quadruped in profile is all barrel and legs, and
+    // at this size none of what makes an animal recognisable — ears, eyes,
+    // muzzle — is pointed at the player. Front-on, the head carries the whole
+    // likeness and the body is just something for it to sit on.
+    //
+    // Ears are stacked rows, not g.fill() triangles. Phaser antialiases a
+    // diagonal path, and two thin soft spikes on a 26px head come out looking
+    // like antlers. generic_dog gets away with one because it is wide.
+
+    // Bojji: a German shepherd. Tan face, dark mask, the ears that never go down.
+    const BOJ = 0xc98a4e, BOJ_LIT = 0xe3ab6e, BOJ_SH = 0xa06b36;
+    const BOJ_DARK = 0x4a3526, BOJ_CREAM = 0xecd3ad;
+    walkCycle('bojji', () => {
+        fillRect(6, 17, 15, 6, BOJ); // chest, set narrower than the head so the
+        fillRect(6, 17, 4, 6, BOJ_DARK); // head stays the thing you look at
+        fillRect(17, 17, 4, 6, BOJ_DARK);
+        fillRect(10, 17, 7, 6, BOJ_CREAM); // the bib
+        fillRect(10, 17, 7, 1, 0xfbead0);
+        fillRect(3, 4, 4, 5, BOJ_DARK); // the ears that never go down: tall,
+        fillRect(4, 2, 3, 3, BOJ_DARK); // narrow and tapering to a point, which
+        fillRect(5, 0, 2, 3, BOJ_DARK); // is most of what says shepherd at 26px
+        fillRect(4, 5, 2, 3, 0x8a5f3a);
+        fillRect(19, 4, 4, 5, BOJ_DARK);
+        fillRect(19, 2, 3, 3, BOJ_DARK);
+        fillRect(19, 0, 2, 3, BOJ_DARK);
+        fillRect(20, 5, 2, 3, 0x7a5232);
+        fillRect(5, 5, 16, 10, BOJ); // skull
+        fillRect(6, 4, 14, 1, BOJ);
+        fillRect(7, 5, 12, 2, BOJ_SH);
+        fillRect(18, 6, 3, 9, BOJ_SH);
+        fillRect(6, 7, 3, 4, BOJ_LIT);
+        fillRect(5, 14, 16, 1, BOJ_SH); // the line of the cheeks
+        fillRect(8, 8, 2, 2, 0x1d1a17); // eyes
+        fillRect(16, 8, 2, 2, 0x1d1a17);
+        drawPixel(8, 8, 0xffffff);
+        drawPixel(16, 8, 0xffffff);
+        fillRect(10, 12, 6, 7, BOJ_DARK); // the snout, dropping clear of the skull
+        fillRect(11, 15, 4, 3, BOJ_CREAM);
+        fillRect(11, 11, 4, 3, 0x241a14); // nose, over the bridge
+        fillRect(11, 18, 4, 1, 0x241a14); // mouth
+        fillRect(7 + swing('l'), 23, 4, 2 - lift('l'), BOJ); // front legs
+        fillRect(15 + swing('r'), 23, 4, 2 - lift('r'), BOJ_SH);
+        fillRect(6 + swing('l'), 25 - lift('l'), 5, 1, BOJ_DARK); // paws
+        fillRect(15 + swing('r'), 25 - lift('r'), 5, 1, BOJ_DARK);
+    }, 26, 26);
+
+    // Peaches: a Pomeranian, which is mostly coat. A ruff wider than she is,
+    // with a small face set into the front of it.
+    const POM = 0xe9b471, POM_LIT = 0xfbe0b4, POM_SH = 0xc58a47, POM_CREAM = 0xfaf0dc;
+    walkCycle('peaches', () => {
+        fillRect(3, 2, 3, 4, POM_SH); // ears, small and buried in the fluff
+        fillRect(4, 1, 2, 2, POM_SH);
+        drawPixel(4, 0, POM_SH);
+        fillRect(14, 2, 3, 4, POM);
+        fillRect(15, 1, 2, 2, POM);
+        drawPixel(15, 0, POM);
+        fillRect(3, 5, 14, 9, POM); // head
+        fillRect(4, 4, 12, 1, POM_LIT);
+        fillRect(4, 6, 3, 4, POM_LIT);
+        fillRect(15, 6, 2, 8, POM_SH);
+        fillRect(5, 7, 3, 2, 0x1d1a17); // eyes
+        fillRect(12, 7, 3, 2, 0x1d1a17);
+        drawPixel(5, 7, 0xffffff);
+        drawPixel(12, 7, 0xffffff);
+        fillRect(6, 10, 8, 4, POM_CREAM); // the pale muzzle
+        fillRect(8, 9, 4, 2, 0x2a1d14); // nose
+        fillRect(8, 12, 4, 1, 0x8a6a48); // mouth
+        fillRect(1, 13, 18, 7, POM_CREAM); // the ruff, wider than the head
+        fillRect(2, 12, 16, 1, 0xfffaf0);
+        fillRect(1, 19, 18, 1, 0xe6d5b8);
+        fillRect(16, 14, 3, 6, 0xe6d5b8);
+        fillRect(0, 10, 3, 6, POM_LIT); // the plume, just showing past her side
+        fillRect(17, 9, 3, 5, POM);
+        fillRect(4 + swing('l'), 20, 4, 2 - lift('l'), POM_CREAM); // paws
+        fillRect(12 + swing('r'), 20, 4, 2 - lift('r'), 0xe6d5b8);
+        fillRect(4 + swing('l'), 22 - lift('l'), 4, 1, 0xd8c6a6);
+        fillRect(12 + swing('r'), 22 - lift('r'), 4, 1, 0xd8c6a6);
+    }, 20, 23);
+
+    // Lychee: a grey tabby, sitting, tail curled round to one side. She is the
+    // one of the six who never goes anywhere, so she gets no cycle.
+    const CAT = 0x8e8e96, CAT_LIT = 0xaeaeb8, CAT_SH = 0x63636c, CAT_STRIPE = 0x4c4c55;
+    g.clear();
+    fillRect(2, 1, 4, 5, CAT); // ears
+    fillRect(3, 0, 2, 2, CAT);
+    fillRect(3, 2, 2, 3, 0xd29a9a);
+    fillRect(12, 1, 4, 5, CAT_SH);
+    fillRect(13, 0, 2, 2, CAT_SH);
+    fillRect(13, 2, 2, 3, 0xb98585);
+    fillRect(2, 4, 14, 10, CAT); // head, wide like a cat's
+    fillRect(3, 3, 12, 1, CAT_LIT);
+    fillRect(14, 5, 2, 9, CAT_SH);
+    fillRect(5, 3, 1, 4, CAT_STRIPE); // the stripes up the forehead
+    fillRect(8, 3, 1, 3, CAT_STRIPE);
+    fillRect(11, 3, 1, 4, CAT_STRIPE);
+    fillRect(4, 7, 3, 3, 0x9bd14f); // green eyes
+    fillRect(11, 7, 3, 3, 0x9bd14f);
+    fillRect(5, 7, 1, 3, 0x1d1a17);
+    fillRect(12, 7, 1, 3, 0x1d1a17);
+    fillRect(8, 10, 2, 2, 0xe2a0a8); // nose
+    fillRect(6, 12, 2, 1, CAT_SH); // the two halves of the muzzle
+    fillRect(10, 12, 2, 1, CAT_SH);
+    fillRect(3, 14, 12, 7, CAT); // chest
+    fillRect(6, 14, 6, 7, 0xc2c2cc); // white shirt front
+    fillRect(14, 15, 1, 6, CAT_SH);
+    for (const sy of [15, 18]) fillRect(3, sy, 3, 1, CAT_STRIPE);
+    fillRect(15, 12, 3, 8, CAT_LIT); // tail, up the side and round the front
+    fillRect(14, 19, 5, 2, CAT_LIT);
+    for (const sy of [13, 16]) fillRect(15, sy, 3, 1, CAT_SH);
+    fillRect(5, 21, 4, 1, 0xc2c2cc); // front paws
+    fillRect(10, 21, 4, 1, 0xc2c2cc);
+    g.generateTexture('lychee', 19, 22);
+
+    /**
+     * A Polish hen: the breed is the hat. Nearly a third of the sprite is the
+     * crest, because without it at this size she is just a chicken.
+     */
+    const drawPolishHen = (body, lit, shade, crest, crestLit) => {
+        fillRect(0, 9, 5, 3, shade); // tail, fanned up behind her
+        fillRect(0, 11, 6, 6, body);
+        fillRect(1, 8, 3, 3, lit);
+        fillRect(1, 16, 5, 2, shade);
+        fillRect(4, 11, 14, 9, body); // body
+        fillRect(5, 10, 11, 1, lit);
+        fillRect(5, 12, 7, 4, lit);
+        fillRect(15, 12, 3, 8, shade);
+        fillRect(5, 19, 11, 1, shade);
+        fillRect(6, 14, 8, 4, shade); // the folded wing
+        fillRect(6, 14, 8, 1, lit);
+        fillRect(13, 7, 6, 5, body); // head and neck
+        fillRect(13, 7, 2, 5, lit);
+        fillRect(19, 9, 3, 2, 0xe8a33c); // beak
+        drawPixel(21, 10, 0xc2801f);
+        drawPixel(17, 8, 0x1d1a17); // eye
+        fillRect(18, 11, 2, 2, 0xb8332a); // wattle
+        fillRect(13, 1, 7, 2, crest); // the crest
+        fillRect(11, 3, 10, 4, crest);
+        fillRect(12, 0, 5, 1, crestLit);
+        fillRect(13, 1, 4, 1, crestLit);
+        fillRect(11, 3, 4, 1, crestLit);
+        fillRect(19, 4, 2, 3, shade);
+        drawPixel(10, 5, crest);
+        drawPixel(21, 3, crest);
+        fillRect(7 + swing('l'), 20, 2, 4 - lift('l'), 0xd8a44a); // legs
+        fillRect(12 + swing('r'), 20, 2, 4 - lift('r'), 0xb8842c);
+        fillRect(6 + swing('l'), 24 - lift('l'), 4, 1, 0xd8a44a); // feet
+        fillRect(11 + swing('r'), 24 - lift('r'), 4, 1, 0xb8842c);
+    };
+
+    // Riot, buff and gold.
+    walkCycle('riot', () => drawPolishHen(0xc9913f, 0xe8b863, 0x96661f, 0xd9a855, 0xf2d093), 22, 25);
+    // Beyonce, chocolate, with the crest a shade lighter than the rest of her.
+    walkCycle('beyonce', () => drawPolishHen(0x5e3d24, 0x7d5330, 0x3d2614, 0x7a5230, 0xa87a4a), 22, 25);
+    // Snow, white right through.
+    walkCycle('snow', () => drawPolishHen(0xeef1f4, 0xffffff, 0xc3ccd4, 0xe6eaee, 0xffffff), 22, 25);
+
+    // Penny: Yvy's black-and-tan Chihuahua, who was already family. She used to
+    // be the last remote PNG in the game, and the one that cost the most when
+    // the host was slow — six scenes load her, and every one of them sat black
+    // for as long as the loader took to give up.
+    //
+    // A Chihuahua at this size is two ears and a pair of eyes. The ears take
+    // nine of the twenty-six rows and flare outward, the eyes are three pixels
+    // across where everyone else's are two, and the tan pips above them are
+    // what makes the black head read as black-and-tan rather than as a hole.
+    const PEN = 0x23201e, PEN_LIT = 0x3f3a35, PEN_SH = 0x15120f;
+    const PEN_TAN = 0xb77a3f, PEN_TAN_LIT = 0xd79c5e, PEN_TAN_SH = 0x8d5a26;
+    const PEN_CREAM = 0xf0e4d2;
+    walkCycle('penny', () => {
+        // The head is black all the way down, and the tan is cut back into it:
+        // pips, a ring round each eye, the cheeks, the muzzle. Laying a tan
+        // lower half under a black upper one instead gives two stacked bars.
+        fillRect(7, 4, 8, 1, PEN);
+        fillRect(6, 5, 10, 1, PEN);
+        fillRect(5, 6, 12, 10, PEN);
+        fillRect(7, 5, 8, 2, PEN_LIT);
+        fillRect(15, 7, 2, 9, PEN_SH);
+        // The ears go on *top* of the skull, on its corners and flush with its
+        // sides, the way Lychee's do — drawn after it, so their last two rows
+        // overlap the crown and they are plainly part of the head. Set beside
+        // it instead, however well they taper, they read as a pair of raised
+        // arms however small the gap at the temple.
+        for (const [y, x, w] of [[0, 6, 2], [1, 5, 4], [2, 5, 4],
+            [3, 5, 4], [4, 5, 4], [5, 5, 4]]) {
+            fillRect(x, y, w, 1, PEN);
+            fillRect(22 - x - w, y, w, 1, PEN);
+        }
+        for (const [y, x, w] of [[2, 6, 2], [3, 6, 2], [4, 6, 2], [5, 6, 2]]) {
+            fillRect(x, y, w, 1, PEN_TAN);
+            fillRect(22 - x - w, y, w, 1, PEN_TAN_SH);
+        }
+        fillRect(7, 7, 2, 2, PEN_TAN_LIT); // the pips over the eyes
+        fillRect(13, 7, 2, 2, PEN_TAN);
+        fillRect(6, 9, 4, 4, PEN_TAN); // the tan rings the eyes sit in
+        fillRect(12, 9, 4, 4, PEN_TAN_SH);
+        fillRect(7, 10, 2, 2, 0x14100c); // eyes, kept small: three pixels across
+        fillRect(13, 10, 2, 2, 0x14100c); // on a face this wide is sunglasses
+        drawPixel(7, 10, 0xffffff);
+        drawPixel(13, 10, 0xffffff);
+        fillRect(5, 13, 3, 3, PEN_TAN); // the cheeks, along the jaw
+        fillRect(14, 13, 3, 3, PEN_TAN_SH);
+        fillRect(10, 11, 2, 3, PEN_CREAM); // the blaze, down between the eyes
+        fillRect(9, 13, 4, 5, PEN_TAN); // the snout, narrow and dropping clear
+        fillRect(10, 13, 2, 2, 0x14100c); // nose, small: a bigger one is a bar
+        fillRect(9, 15, 4, 2, PEN_CREAM); // pale mouth
+        fillRect(10, 17, 2, 1, 0x8d5a26);
+        fillRect(6, 18, 10, 5, PEN); // chest, narrow: she is a small dog
+        fillRect(6, 18, 2, 5, PEN_SH);
+        fillRect(14, 18, 2, 5, PEN_SH);
+        fillRect(9, 19, 4, 4, PEN_CREAM); // the white bib
+        fillRect(9, 19, 4, 1, 0xfffaf0);
+        fillRect(7 + swing('l'), 23, 3, 2 - lift('l'), PEN_TAN); // tan legs
+        fillRect(12 + swing('r'), 23, 3, 2 - lift('r'), PEN_TAN_SH);
+        fillRect(6 + swing('l'), 25 - lift('l'), 4, 1, PEN_CREAM); // paws
+        fillRect(12 + swing('r'), 25 - lift('r'), 4, 1, 0xd8c6a6);
+    }, 22, 26);
 
     // Bar: polished top with a lip, panelled front and a brass foot rail.
     g.clear();
@@ -4436,21 +4950,26 @@ export function generateTextures(scene) {
         fillRect(6, 29, 2, 2, dark);
         fillRect(33, 29, 2, 2, dark);
 
-        // Legs, heavy at the thigh.
-        fillRect(12, 43, 8, 7, skin);
-        fillRect(22, 43, 8, 7, shade);
-        fillRect(14, 50, 5, 2, dark);
-        fillRect(24, 50, 5, 2, dark);
-        fillRect(10, 51, 11, 3, dark); // feet
-        fillRect(22, 51, 11, 3, dark);
-        fillRect(10, 51, 11, 1, shade);
-        fillRect(22, 51, 11, 1, shade);
-        for (const cx of [10, 14, 18, 22, 26, 30]) drawPixel(cx, 53, 0xf4f0e4); // claws
+        // Legs, heavy at the thigh. The suit makes its wearer half again
+        // everyone else's size, so its stride is scaled to match: two pixels out
+        // and two up, where one of each would vanish at this bulk.
+        const dxL = swing('l') * 2, dxR = swing('r') * 2;
+        const upL = lift('l') * 2, upR = lift('r') * 2;
+        fillRect(12 + dxL, 43, 8, 7 - upL, skin);
+        fillRect(22 + dxR, 43, 8, 7 - upR, shade);
+        fillRect(14 + dxL, 50 - upL, 5, 2, dark);
+        fillRect(24 + dxR, 50 - upR, 5, 2, dark);
+        fillRect(10 + dxL, 51 - upL, 11, 3, dark); // feet
+        fillRect(22 + dxR, 51 - upR, 11, 3, dark);
+        fillRect(10 + dxL, 51 - upL, 11, 1, shade);
+        fillRect(22 + dxR, 51 - upR, 11, 1, shade);
+        for (const cx of [10, 14, 18]) drawPixel(cx + dxL, 53 - upL, 0xf4f0e4); // claws
+        for (const cx of [22, 26, 30]) drawPixel(cx + dxR, 53 - upR, 0xf4f0e4);
 
         if (extras !== null) extras();
     };
 
-    drawDinoSuit({
+    walkCycle('mike_dino', () => drawDinoSuit({
         extras: () => {
             // The bow tie, taped to the neck. Both the bow and the tape are drawn
             // large enough to read at the size he is on screen.
@@ -4463,10 +4982,9 @@ export function generateTextures(scene) {
             fillRect(13, 18, 6, 2, 0x3a4e68);
             fillRect(24, 18, 6, 2, 0x3a4e68);
         }
-    });
-    g.generateTexture('mike_dino', 44, 54);
+    }), 44, 54);
 
-    drawDinoSuit({
+    walkCycle('yvy_dino', () => drawDinoSuit({
         extras: () => {
             fillRect(11, 1, 7, 6, 0xe0559a); // a bow stuck on the skull
             fillRect(21, 1, 7, 6, 0xe0559a);
@@ -4474,8 +4992,7 @@ export function generateTextures(scene) {
             fillRect(11, 1, 7, 2, 0xf07ab0);
             fillRect(21, 1, 7, 2, 0xf07ab0);
         }
-    });
-    g.generateTexture('yvy_dino', 44, 54);
+    }), 44, 54);
 
     // --- FIFTH & ROSE ----------------------------------------------------------
     // The corner entrance: brick pier either side, a curved glass canopy on
@@ -4803,52 +5320,40 @@ export function generateTextures(scene) {
     // Yvy in the royal blue dress she wore to dinner. Her own face and her own
     // hair -- built from the generic helpers this was a different woman in a
     // blue dress, not her.
-    g.clear();
-    drawYvyFace(5);
-    drawYvyHair();
-    fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
-    fillRect(11, 17, 10, 8, 0x1a3fa8); // bodice
-    fillRect(19, 17, 2, 8, 0x12308a);
-    fillRect(12, 18, 1, 4, 0x5a86e8);
-    fillRect(11, 17, 10, 1, 0xa8c4f5); // neckline
-    fillRect(11, 24, 10, 1, 0x0e2570); // waist
-    fillRect(10, 25, 12, 4, 0x1a3fa8); // skirt
-    fillRect(19, 25, 3, 4, 0x12308a);
-    fillRect(10, 28, 12, 1, 0x0e2570); // hem
-    fillRect(9, 17, 2, 6, SKIN); // bare arms
-    fillRect(21, 17, 2, 6, SKIN_SHADE);
-    fillRect(9, 23, 2, 2, SKIN);
-    fillRect(21, 23, 2, 2, SKIN_SHADE);
-    fillRect(12, 29, 3, 2, SKIN); // legs
-    fillRect(17, 29, 3, 2, SKIN_SHADE);
-    fillRect(11, 31, 4, 1, 0x212121); // heels
-    fillRect(17, 31, 4, 1, 0x121212);
-    drawPixel(16, 16, 0xdfe4ea); // a little pendant
-    g.generateTexture('yvy_dress', 32, 32);
+    walkCycle('yvy_dress', () => {
+        drawYvyFace(5);
+        drawYvyHair();
+        fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
+        fillRect(11, 17, 10, 8, 0x1a3fa8); // bodice
+        fillRect(19, 17, 2, 8, 0x12308a);
+        fillRect(12, 18, 1, 4, 0x5a86e8);
+        fillRect(11, 17, 10, 1, 0xa8c4f5); // neckline
+        fillRect(11, 24, 10, 1, 0x0e2570); // waist
+        fillRect(10, 25, 12, 4, 0x1a3fa8); // skirt
+        fillRect(19, 25, 3, 4, 0x12308a);
+        fillRect(10, 28, 12, 1, 0x0e2570); // hem
+        drawYvyArms(SKIN, SKIN_SHADE, 6, 23); // bare arms
+        drawHeeledLegs(29, 2);
+        drawPixel(16, 16, 0xdfe4ea); // a little pendant
+    });
 
     // And in black, for the night at Mister A's and NOVA: the same Yvy, the same
     // cut as the pink and the blue.
-    g.clear();
-    drawYvyFace(5);
-    drawYvyHair();
-    fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
-    fillRect(11, 17, 10, 8, YVY_BLACK_DRESS.main); // bodice
-    fillRect(19, 17, 2, 8, YVY_BLACK_DRESS.shade);
-    fillRect(12, 18, 1, 4, YVY_BLACK_DRESS.hi);
-    fillRect(11, 17, 10, 1, YVY_BLACK_DRESS.neck); // neckline
-    fillRect(11, 24, 10, 1, YVY_BLACK_DRESS.dark); // waist
-    fillRect(10, 25, 12, 4, YVY_BLACK_DRESS.main); // skirt
-    fillRect(19, 25, 3, 4, YVY_BLACK_DRESS.shade);
-    fillRect(10, 28, 12, 1, YVY_BLACK_DRESS.dark); // hem
-    fillRect(9, 17, 2, 6, SKIN); // bare arms
-    fillRect(21, 17, 2, 6, SKIN_SHADE);
-    fillRect(9, 23, 2, 2, SKIN);
-    fillRect(21, 23, 2, 2, SKIN_SHADE);
-    fillRect(12, 29, 3, 2, SKIN); // legs
-    fillRect(17, 29, 3, 2, SKIN_SHADE);
-    fillRect(11, 31, 4, 1, 0x212121); // heels
-    fillRect(17, 31, 4, 1, 0x121212);
-    g.generateTexture('yvy_black', 32, 32);
+    walkCycle('yvy_black', () => {
+        drawYvyFace(5);
+        drawYvyHair();
+        fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
+        fillRect(11, 17, 10, 8, YVY_BLACK_DRESS.main); // bodice
+        fillRect(19, 17, 2, 8, YVY_BLACK_DRESS.shade);
+        fillRect(12, 18, 1, 4, YVY_BLACK_DRESS.hi);
+        fillRect(11, 17, 10, 1, YVY_BLACK_DRESS.neck); // neckline
+        fillRect(11, 24, 10, 1, YVY_BLACK_DRESS.dark); // waist
+        fillRect(10, 25, 12, 4, YVY_BLACK_DRESS.main); // skirt
+        fillRect(19, 25, 3, 4, YVY_BLACK_DRESS.shade);
+        fillRect(10, 28, 12, 1, YVY_BLACK_DRESS.dark); // hem
+        drawYvyArms(SKIN, SKIN_SHADE, 6, 23); // bare arms
+        drawHeeledLegs(29, 2);
+    });
 
     // The Jurassic Park table, which is the one they end up on.
     g.clear();
@@ -5965,29 +6470,23 @@ export function generateTextures(scene) {
     {
         // Yvy in her red long-sleeved dress: her own face and hair, sleeves to the
         // wrist, and a hem a little longer than the others.
-        g.clear();
-        drawYvyFace(5);
-        drawYvyHair();
-        fillRect(13, 15, 6, 2, SKIN_SHADE);
-        const RED = 0xc0392b, RED_SHADE = 0x922b21, RED_HI = 0xe35d4f, RED_DARK = 0x6e1f17;
-        fillRect(11, 17, 10, 8, RED); // bodice
-        fillRect(19, 17, 2, 8, RED_SHADE);
-        fillRect(12, 18, 1, 4, RED_HI);
-        fillRect(11, 17, 10, 1, RED_DARK); // high neckline
-        fillRect(11, 24, 10, 1, RED_DARK); // waist
-        fillRect(10, 25, 12, 5, RED); // skirt
-        fillRect(19, 25, 3, 5, RED_SHADE);
-        fillRect(10, 29, 12, 1, RED_DARK); // hem
-        fillRect(9, 17, 2, 7, RED); // long sleeves
-        fillRect(21, 17, 2, 7, RED_SHADE);
-        fillRect(9, 17, 2, 1, RED_HI);
-        fillRect(9, 24, 2, 2, SKIN); // hands
-        fillRect(21, 24, 2, 2, SKIN_SHADE);
-        fillRect(12, 30, 3, 1, SKIN); // legs
-        fillRect(17, 30, 3, 1, SKIN_SHADE);
-        fillRect(11, 31, 4, 1, 0x212121); // heels
-        fillRect(17, 31, 4, 1, 0x121212);
-        g.generateTexture('yvy_red', 32, 32);
+        walkCycle('yvy_red', () => {
+            drawYvyFace(5);
+            drawYvyHair();
+            fillRect(13, 15, 6, 2, SKIN_SHADE);
+            const RED = 0xc0392b, RED_SHADE = 0x922b21, RED_HI = 0xe35d4f, RED_DARK = 0x6e1f17;
+            fillRect(11, 17, 10, 8, RED); // bodice
+            fillRect(19, 17, 2, 8, RED_SHADE);
+            fillRect(12, 18, 1, 4, RED_HI);
+            fillRect(11, 17, 10, 1, RED_DARK); // high neckline
+            fillRect(11, 24, 10, 1, RED_DARK); // waist
+            fillRect(10, 25, 12, 5, RED); // skirt
+            fillRect(19, 25, 3, 5, RED_SHADE);
+            fillRect(10, 29, 12, 1, RED_DARK); // hem
+            drawYvyArms(RED, RED_SHADE, 7, 24); // long sleeves
+            fillRect(9, 17, 2, 1, RED_HI);
+            drawHeeledLegs(30, 1);
+        });
     }
     {
         // The horchata: creamy, in a rocks glass, cinnamon on top and a stick in it.
@@ -6967,26 +7466,16 @@ export function generateTextures(scene) {
             fillRect(11, 18, 1, 5, SW_HI);
             fillRect(12, 17, 8, 1, SW_SH); // crew neck
             fillRect(10, 25, 12, 1, SW_SH); // ribbed hem
-            fillRect(7, 17, 3, 7, SW); // sleeves to the wrist
-            fillRect(22, 17, 3, 7, SW_SH);
-            fillRect(7, 23, 3, 1, SW_SH); // cuffs
-            fillRect(22, 23, 3, 1, SW_SH);
-            fillRect(7, 24, 3, 2, SKIN);
-            fillRect(22, 24, 3, 2, SKIN_SHADE);
+            drawCuffedArms(SW, SW_SH, SW_SH); // sleeves to the wrist
         };
-        g.clear();
-        drawYvyFace(5);
-        drawYvyHair();
-        hat();
-        sweater();
-        fillRect(11, 26, 4, 4, LEG); // leggings
-        fillRect(17, 26, 4, 4, LEG_SH);
-        fillRect(15, 26, 2, 1, LEG_SH);
-        fillRect(10, 30, 5, 2, SHOE); // high-tops
-        fillRect(17, 30, 5, 2, SHOE);
-        fillRect(10, 31, 5, 1, SOLE);
-        fillRect(17, 31, 5, 1, SOLE);
-        g.generateTexture('yvy_flower', 32, 32);
+        walkCycle('yvy_flower', () => {
+            drawYvyFace(5);
+            drawYvyHair();
+            hat();
+            sweater();
+            fillRect(15, 26, 2, 1, LEG_SH); // the shadow between her legs
+            drawLeggings(LEG, LEG_SH, SHOE, SHOE, SOLE, SOLE); // leggings and high-tops
+        });
 
         g.clear(); // ...and sitting, for the big green chair and the tractor
         drawYvyFace(5);
@@ -7005,22 +7494,19 @@ export function generateTextures(scene) {
             fillRect(13, 17, 6, 2, SKIN); // scoop neck
             fillRect(11, 17, 2, 1, TANK_SH); // straps
             fillRect(19, 17, 2, 1, TANK_SH);
-            fillRect(7, 17, 3, 9, SKIN); // bare arms
-            fillRect(22, 17, 3, 9, SKIN_SHADE);
+            fillRect(7, 17, 3, 9 + stride, SKIN); // bare arms, swinging
+            fillRect(22, 17, 3, 9 - stride, SKIN_SHADE);
             fillRect(7, 17, 3, 1, SKIN_SHADE);
         };
-        g.clear();
-        drawMikeFace(5);
-        drawMikeHair();
-        tank();
-        fillRect(10, 26, 12, 3, SHORTS); // shorts
-        fillRect(16, 26, 6, 3, SHORTS_SH);
-        fillRect(15, 27, 1, 2, SHORTS_SH);
-        fillRect(11, 29, 4, 2, SKIN); // legs
-        fillRect(17, 29, 4, 2, SKIN_SHADE);
-        fillRect(10, 31, 5, 1, 0xf5f5f5); // trainers
-        fillRect(17, 31, 5, 1, 0xdcdcdc);
-        g.generateTexture('mike_tank', 32, 32);
+        walkCycle('mike_tank', () => {
+            drawMikeFace(5);
+            drawMikeHair();
+            tank();
+            fillRect(10, 26, 12, 3, SHORTS); // shorts
+            fillRect(16, 26, 6, 3, SHORTS_SH);
+            fillRect(15, 27, 1, 2, SHORTS_SH);
+            drawBareLegs(0xf5f5f5, 0xdcdcdc); // legs and trainers
+        });
 
         g.clear(); // ...and sitting
         drawMikeFace(5);
@@ -7467,63 +7953,50 @@ export function generateTextures(scene) {
         // Yvy on the hike: a black sweatshirt, black leggings, and her hair pulled
         // back into a braided ponytail that falls over one shoulder.
         const SW = 0x1e1e22, SW_SH = 0x121214, SW_HI = 0x3a3a40;
-        g.clear();
-        drawYvyFace(5);
-        fillRect(9, 1, 14, 4, YVY_HAIR); // pulled back off her face
-        fillRect(8, 3, 2, 6, YVY_HAIR);
-        fillRect(22, 3, 2, 5, YVY_HAIR);
-        fillRect(10, 2, 6, 1, YVY_HAIR_HI);
-        fillRect(9, 4, 14, 1, YVY_HAIR_SHADE);
-        fillRect(10, 5, 3, 1, YVY_HAIR); // a wisp at the temple
-        fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
-        fillRect(10, 17, 12, 9, SW); // sweatshirt
-        fillRect(20, 17, 2, 9, SW_SH);
-        fillRect(11, 18, 1, 5, SW_HI);
-        fillRect(12, 17, 8, 1, SW_HI); // ribbed collar
-        fillRect(10, 25, 12, 1, SW_SH); // ribbed hem
-        fillRect(7, 17, 3, 7, SW); // sleeves
-        fillRect(22, 17, 3, 7, SW_SH);
-        fillRect(7, 23, 3, 1, SW_HI);
-        fillRect(22, 23, 3, 1, SW_HI);
-        fillRect(7, 24, 3, 2, SKIN);
-        fillRect(22, 24, 3, 2, SKIN_SHADE);
-        for (let y = 8; y < 26; y += 2) { // the braid, over her shoulder
-            fillRect(22, y, 3, 1, YVY_HAIR);
-            fillRect(23, y + 1, 2, 1, YVY_HAIR_HI);
-            drawPixel(22, y + 1, YVY_HAIR_SHADE);
-        }
-        fillRect(22, 26, 3, 1, 0xe91e63); // hair tie
-        fillRect(23, 27, 1, 2, YVY_HAIR);
-        fillRect(11, 26, 4, 4, 0x18181c); // leggings
-        fillRect(17, 26, 4, 4, 0x0e0e10);
-        fillRect(10, 30, 5, 2, 0xf2f2f2); // trainers
-        fillRect(17, 30, 5, 2, 0xdcdcdc);
-        fillRect(10, 31, 5, 1, 0x9a9a9a);
-        fillRect(17, 31, 5, 1, 0x8a8a8a);
-        g.generateTexture('yvy_hike', 32, 32);
+        walkCycle('yvy_hike', () => {
+            drawYvyFace(5);
+            fillRect(9, 1, 14, 4, YVY_HAIR); // pulled back off her face
+            fillRect(8, 3, 2, 6, YVY_HAIR);
+            fillRect(22, 3, 2, 5, YVY_HAIR);
+            fillRect(10, 2, 6, 1, YVY_HAIR_HI);
+            fillRect(9, 4, 14, 1, YVY_HAIR_SHADE);
+            fillRect(10, 5, 3, 1, YVY_HAIR); // a wisp at the temple
+            fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
+            fillRect(10, 17, 12, 9, SW); // sweatshirt
+            fillRect(20, 17, 2, 9, SW_SH);
+            fillRect(11, 18, 1, 5, SW_HI);
+            fillRect(12, 17, 8, 1, SW_HI); // ribbed collar
+            fillRect(10, 25, 12, 1, SW_SH); // ribbed hem
+            drawCuffedArms(SW, SW_SH, SW_HI); // sleeves
+            for (let y = 8; y < 26; y += 2) { // the braid, over her shoulder
+                fillRect(22, y, 3, 1, YVY_HAIR);
+                fillRect(23, y + 1, 2, 1, YVY_HAIR_HI);
+                drawPixel(22, y + 1, YVY_HAIR_SHADE);
+            }
+            fillRect(22, 26, 3, 1, 0xe91e63); // hair tie
+            fillRect(23, 27, 1, 2, YVY_HAIR);
+            drawLeggings(0x18181c, 0x0e0e10, 0xf2f2f2, 0xdcdcdc, 0x9a9a9a, 0x8a8a8a); // leggings and trainers
+        });
 
         // Mike on the hike: a gray tank top and shorts.
         const GT = 0x9aa0a8, GT_SH = 0x7a8088, SH = 0x2e3440, SH_SH = 0x20252e;
-        g.clear();
-        drawMikeFace(5);
-        drawMikeHair();
-        fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
-        fillRect(10, 17, 12, 9, GT);
-        fillRect(20, 17, 2, 9, GT_SH);
-        fillRect(13, 17, 6, 2, SKIN); // scoop neck
-        fillRect(11, 17, 2, 1, GT_SH); // straps
-        fillRect(19, 17, 2, 1, GT_SH);
-        fillRect(7, 17, 3, 9, SKIN); // bare arms
-        fillRect(22, 17, 3, 9, SKIN_SHADE);
-        fillRect(7, 17, 3, 1, SKIN_SHADE);
-        fillRect(10, 26, 12, 3, SH); // shorts
-        fillRect(16, 26, 6, 3, SH_SH);
-        fillRect(15, 27, 1, 2, SH_SH);
-        fillRect(11, 29, 4, 2, SKIN); // legs
-        fillRect(17, 29, 4, 2, SKIN_SHADE);
-        fillRect(10, 31, 5, 1, 0x3a3a3a); // trail shoes
-        fillRect(17, 31, 5, 1, 0x2a2a2a);
-        g.generateTexture('mike_hike', 32, 32);
+        walkCycle('mike_hike', () => {
+            drawMikeFace(5);
+            drawMikeHair();
+            fillRect(13, 15, 6, 2, SKIN_SHADE); // neck
+            fillRect(10, 17, 12, 9, GT);
+            fillRect(20, 17, 2, 9, GT_SH);
+            fillRect(13, 17, 6, 2, SKIN); // scoop neck
+            fillRect(11, 17, 2, 1, GT_SH); // straps
+            fillRect(19, 17, 2, 1, GT_SH);
+            fillRect(7, 17, 3, 9 + stride, SKIN); // bare arms, swinging
+            fillRect(22, 17, 3, 9 - stride, SKIN_SHADE);
+            fillRect(7, 17, 3, 1, SKIN_SHADE);
+            fillRect(10, 26, 12, 3, SH); // shorts
+            fillRect(16, 26, 6, 3, SH_SH);
+            fillRect(15, 27, 1, 2, SH_SH);
+            drawBareLegs(0x3a3a3a, 0x2a2a2a); // legs and trail shoes
+        });
 
         g.clear(); // a water bottle
         fillRect(1, 3, 4, 11, 0x5ab0e0);
@@ -7870,5 +8343,21 @@ export function generateTextures(scene) {
         fillRect(5, 3, 8, 1, 0x8a1a24);
         fillRect(7, 17, 4, 2, 0x8a1a24); // bow tie
         g.generateTexture('wolf_figure_tophat', 18, 30);
+    }
+
+    // Every walker gets its cycle: stand, left foot, stand, right foot. Phaser's
+    // AnimationManager is game-global like the TextureManager, so registering
+    // here — inside the one pass that draws the frames — puts the animations in
+    // front of all 38 scenes. generateTextures runs again in AirportScene, hence
+    // the check; creating a key twice is a warning and a no-op.
+    for (const key of walkers) {
+        const anim = walkAnimKey(key);
+        if (scene.anims.exists(anim)) continue;
+        scene.anims.create({
+            key: anim,
+            frames: walkFrameKeys(key).map((frame) => ({ key: frame })),
+            frameRate: WALK_FRAME_RATE,
+            repeat: -1
+        });
     }
 }
