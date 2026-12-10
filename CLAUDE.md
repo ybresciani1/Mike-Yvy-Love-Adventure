@@ -363,9 +363,19 @@ unlocks each. A node owns one *or more* scenes, which is how a travel cutscene
 stops being a stop of its own — the flight and the bar it lands at are one
 node, and so are the four rooms of the dinosaur night.
 
-`MapScene` is the hub. Every chapter ends by returning to it, and the player
-picks the next main node or any unlocked side quest. It reads the graph and
-nothing else: the order is not in the scenes any more.
+`MapScene` is the hub, and it reads the graph and nothing else. It is three
+screens, after the way Love and Deepspace lays a season out:
+
+1. **The acts** — three panes of glass stacked like cards in a case, each with
+   its own scene behind the window, a drop cap, and a chevron.
+2. **One act, dropped open** — the chosen banner rises and pins to the top
+   while that act's chapters cascade down the screen, numbered, staggered, and
+   tinted by state. A chapter with branches carries a gate beside it.
+3. **Choose a side quest** — the branches as portrait cards with their own art,
+   a *New* ribbon on the unplayed ones, and the line that matters under them:
+   each is optional, none of them closes.
+
+Every chapter ends by returning to screen two.
 
 Three rules hold the shape:
 
