@@ -7,6 +7,7 @@ import { playSound } from '../audio/sfx.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 const DRUNK_LINES = [
     "Drunk Guy: 'I love you man... you're my best friend... wait, who are you? Does not matter! I still love you man!'",
@@ -599,6 +600,6 @@ export class PizzaScene extends Phaser.Scene {
     startFarewell() { 
         gameState.farewellDone = true; this.pSlice.setVisible(true); this.ySlice.setVisible(true); this.player.body.stop(); this.yvy.body.stop(); 
         const convo = [ "Mike: 'This pizza looks amazing.'", "Yvy: 'Best in San Diego.'", "Mike: 'I... I have to go soon. Work early tomorrow.'", "Yvy: 'Aww. What time?'", "Mike: 'Need to be up by 4 AM.'", "Yvy: 'Tell you what. I'll give you a wake-up call at 4 AM.'", "Mike: 'Really? You'd do that?'", "Yvy: 'Promise. Bye Mike!'", "Mike: 'Bye Yvy!'" ]; 
-        let i = 0; const next = () => { if(i<convo.length) showDialogue(convo[i++], next); else { fadeOutMusic(2); this.cameras.main.fade(2000, 0, 0, 0, false, (c,p) => { if(p===1) this.scene.start('MorningScene'); }); } }; next(); 
+        let i = 0; const next = () => { if(i<convo.length) showDialogue(convo[i++], next); else { fadeOutMusic(2); this.cameras.main.fade(2000, 0, 0, 0, false, (c,p) => { if(p===1) advance(this); }); } }; next(); 
     } 
 }

@@ -4,6 +4,7 @@ import { fadeOutMusic, playLeFestinTheme } from '../audio/music.js';
 import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { Player } from '../entities/Player.js';
+import { advance } from '../flow.js';
 
 export class RestaurantScene extends Phaser.Scene { 
     constructor() { super('RestaurantScene'); } 
@@ -160,7 +161,7 @@ export class RestaurantScene extends Phaser.Scene {
             });
             showDialogue("Yvy: 'Okay. That was worth the wait.'", () => {
                 fadeOutMusic(2);
-                showDialogue("Mike: 'Ready for the movie?'", () => this.scene.start('MovieScene'));
+                showDialogue("Mike: 'Ready for the movie?'", () => advance(this));
             });
         });
     }

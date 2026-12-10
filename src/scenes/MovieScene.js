@@ -5,6 +5,7 @@ import { showDialogue } from '../ui/dialogue.js';
 import { playSound } from '../audio/sfx.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { actionLabel, isTouchMode, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 export class MovieScene extends Phaser.Scene {
     constructor() { super('MovieScene'); }
@@ -248,7 +249,7 @@ export class MovieScene extends Phaser.Scene {
     }
     update() {
         if (this.stage === 1 && Phaser.Input.Keyboard.JustDown(this.patKey)) {
-            this.stage = 2; showDialogue("Mike cautiously patted her head.", () => { showDialogue("Yvy wakes up: 'Oh! I'm sorry, I drifted off.'", () => { showDialogue("Mike: 'It's okay. You tired?'", () => { showDialogue("Yvy: 'Yeah... long day.'", () => { showDialogue("Mike: 'Want to crash at my hotel? No pressure.'", () => { showDialogue("Yvy: 'I'd love that.'", () => { this.scene.start('DriveToHotelScene'); }); }); }); }); }); });
+            this.stage = 2; showDialogue("Mike cautiously patted her head.", () => { showDialogue("Yvy wakes up: 'Oh! I'm sorry, I drifted off.'", () => { showDialogue("Mike: 'It's okay. You tired?'", () => { showDialogue("Yvy: 'Yeah... long day.'", () => { showDialogue("Mike: 'Want to crash at my hotel? No pressure.'", () => { showDialogue("Yvy: 'I'd love that.'", () => { advance(this); }); }); }); }); }); });
         }
     }
 }

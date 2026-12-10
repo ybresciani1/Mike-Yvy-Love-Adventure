@@ -5,6 +5,7 @@ import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 /**
  * Inside Fifth & Rose. Mike's cousin runs the place, and the two of them have
@@ -177,7 +178,7 @@ export class FifthRoseScene extends Phaser.Scene {
             showDialogue("Cousin: 'Perfect. That is going on the wall.'", () => {
                 [...drinks, phone].forEach(o => { this.tweens.killTweensOf(o); o.destroy(); });
                 showDialogue("Mike: 'Right — Coin-Op next. I've been promised a pinball machine.'", () => {
-                    this.scene.start('CoinOpWalkScene');
+                    advance(this);
                 });
             });
         });

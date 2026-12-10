@@ -1,4 +1,5 @@
 import { TitleScene } from './TitleScene.js';
+import { MapScene } from './MapScene.js';
 import { AirportScene } from './AirportScene.js';
 import { FlightScene } from './FlightScene.js';
 import { BarScene } from './BarScene.js';
@@ -42,6 +43,7 @@ import { PresentScene } from './PresentScene.js';
 // tests/sceneFlow.test.js checks it against the actual transitions in source.
 export const SCENES = [
     TitleScene,
+    MapScene,
     AirportScene,
     FlightScene,
     BarScene,
@@ -57,6 +59,7 @@ export const SCENES = [
     ReturnFlightScene,
     LongDistanceScene,
     VisitFlightScene,
+    DowntownScene,
     RaisedByWolvesScene,
     WolvesBarScene,
     FlowerFieldsScene,
@@ -64,7 +67,6 @@ export const SCENES = [
     TorreyPinesScene,
     MisterAsScene,
     NovaScene,
-    DowntownScene,
     FiftyFourthScene,
     CostumeNightScene,
     FifthRoseScene,

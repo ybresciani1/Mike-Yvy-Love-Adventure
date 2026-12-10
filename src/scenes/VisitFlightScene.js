@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH } from '../constants.js';
 import { playSound } from '../audio/sfx.js';
 import { showDialogue } from '../ui/dialogue.js';
+import { advance } from '../flow.js';
 
 /**
  * Back out to San Diego, and this time nobody sent him. The same flight as the
@@ -116,7 +117,7 @@ export class VisitFlightScene extends Phaser.Scene {
                 this.tweens.add({ targets: phone, alpha: 0, duration: 400, onComplete: () => phone.destroy() });
                 this.tweens.add({
                     targets: this.plane, x: -140, duration: 2600, ease: 'Quad.easeIn',
-                    onComplete: () => this.scene.start('RaisedByWolvesScene')
+                    onComplete: () => advance(this)
                 });
                 return;
             }

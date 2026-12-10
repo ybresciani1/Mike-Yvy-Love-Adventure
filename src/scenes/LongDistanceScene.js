@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT } from '../constants.js';
 import { stopMusic, playRomanticTheme } from '../audio/music.js';
 import { showDialogue } from '../ui/dialogue.js';
+import { advance } from '../flow.js';
 
 const HALF = 400;
 
@@ -508,7 +509,7 @@ export class LongDistanceScene extends Phaser.Scene {
                 this.cameras.main.fadeOut(1400, 0, 0, 0);
                 this.cameras.main.once('camerafadeoutcomplete', () => {
                     stopMusic();
-                    this.scene.start('VisitFlightScene');
+                    advance(this);
                 });
             }
         ));

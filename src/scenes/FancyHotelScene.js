@@ -4,6 +4,7 @@ import { fadeOutMusic, playRomanticTheme } from '../audio/music.js';
 import { showDialogue } from '../ui/dialogue.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { Player } from '../entities/Player.js';
+import { advance } from '../flow.js';
 
 export class FancyHotelScene extends Phaser.Scene {
     constructor() { super('FancyHotelScene'); }
@@ -78,7 +79,7 @@ export class FancyHotelScene extends Phaser.Scene {
                             { texture: 'champagne_service', x: -48, y: 12, scale: 0.7 }
                         ]
                     });
-                    showDialogue("Mike and Yvy share a kiss.", () => { this.time.delayedCall(3000, () => { this.scene.start('ReturnFlightScene'); }); });
+                    showDialogue("Mike and Yvy share a kiss.", () => { this.time.delayedCall(3000, () => { advance(this); }); });
                 }});
             }); }); });
         });

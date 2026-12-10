@@ -6,6 +6,7 @@ import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 /**
  * Mister A's: the rooftop restaurant twelve floors up, at dusk, with downtown
@@ -235,7 +236,7 @@ export class MisterAsScene extends Phaser.Scene {
                 this.cameras.main.fadeOut(1000, 0, 0, 0);
                 this.cameras.main.once('camerafadeoutcomplete', () => {
                     stopMusic();
-                    this.scene.start('NovaScene');
+                    advance(this);
                 });
             });
         });

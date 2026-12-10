@@ -6,6 +6,7 @@ import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { actionLabel, promptFontSize, isTouchMode } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 // The two songs: which lane each block comes down, which way its arrow points,
 // and how long after the one before it. Mike demonstrates on the long one.
@@ -523,7 +524,7 @@ export class FiftyFourthScene extends Phaser.Scene {
             this.cameras.main.fadeOut(1200, 0, 0, 0);
             this.cameras.main.once('camerafadeoutcomplete', () => {
                 stopMusic();
-                this.scene.start('CostumeNightScene');
+                advance(this);
             });
         });
     }

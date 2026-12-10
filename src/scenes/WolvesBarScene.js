@@ -5,6 +5,7 @@ import { stopMusic, playBlueTheme } from '../audio/music.js';
 import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 /**
  * The bar behind the wall at Raised by Wolves: a huge glowing dome with iron
@@ -401,7 +402,7 @@ export class WolvesBarScene extends Phaser.Scene {
                     this.cameras.main.fadeOut(1000, 0, 0, 0);
                     this.cameras.main.once('camerafadeoutcomplete', () => {
                         stopMusic();
-                        this.scene.start('FlowerFieldsScene');
+                        advance(this);
                     });
                 }));
             }));

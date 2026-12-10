@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../constants.js';
 import { playSound } from '../audio/sfx.js';
+import { advance } from '../flow.js';
 
 export class FlightScene extends Phaser.Scene {
     constructor() { super('FlightScene'); }
@@ -73,7 +74,7 @@ export class FlightScene extends Phaser.Scene {
         playSound('whoosh');
         this.tweens.add({
             targets: plane, x: -80, duration: 5200, ease: 'Quad.easeInOut',
-            onComplete: () => this.scene.start('BarScene')
+            onComplete: () => advance(this)
         });
     }
 

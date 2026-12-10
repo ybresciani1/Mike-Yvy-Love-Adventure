@@ -4,6 +4,7 @@ import { playRomanticTheme } from '../audio/music.js';
 import { showDialogue } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
+import { advance } from '../flow.js';
 
 /**
  * The courtyard behind the house on 54th Street: red-stained concrete gone
@@ -222,7 +223,7 @@ export class HomeScene extends Phaser.Scene {
         const next = () => {
             if (i >= lines.length) {
                 this.photographTheHousehold();
-                return this.scene.start('PresentScene');
+                return advance(this);
             }
             showDialogue(lines[i++], next);
         };

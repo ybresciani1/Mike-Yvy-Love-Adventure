@@ -6,6 +6,7 @@ import { fadeOutMusic, playRomanticTheme } from '../audio/music.js';
 import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 export class MorningScene extends Phaser.Scene { 
     constructor() { super('MorningScene'); } 
@@ -93,7 +94,7 @@ export class MorningScene extends Phaser.Scene {
                 document.getElementById('btn-confirm').onclick = () => { document.getElementById('btn-confirm').blur(); if (!this.game.registry.get('playerOutfit')) { this.player.setTexture('mike_suit'); this.game.registry.set('playerOutfit', 'mike_suit'); } closeWardrobe(); }; 
             } 
         }); 
-        this.physics.add.overlap(this.player, this.doorZone, () => { if (gameState.dressedForWork && Phaser.Input.Keyboard.JustDown(this.spaceKey) && !dialogueBusy()) { this.scene.start('ConferenceScene'); } }); 
+        this.physics.add.overlap(this.player, this.doorZone, () => { if (gameState.dressedForWork && Phaser.Input.Keyboard.JustDown(this.spaceKey) && !dialogueBusy()) { advance(this); } }); 
         const closeWardrobe = () => { document.getElementById('wardrobe-modal').style.display = 'none'; this.player.isLocked = false; this.player.y += 40; gameState.dressedForWork = true; this.instructionText.setText("Go to Work (Use Door)"); showDialogue("Mike: 'This is the one. Looking sharp!'"); }; 
     } 
     /**

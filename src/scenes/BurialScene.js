@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { showDialogue } from '../ui/dialogue.js';
+import { advance } from '../flow.js';
 
 export class BurialScene extends Phaser.Scene {
     constructor() { super('BurialScene'); }
@@ -42,7 +43,7 @@ export class BurialScene extends Phaser.Scene {
                         this.time.delayedCall(1000, () => {
                             this.tweens.add({ targets: [this.player, this.casket], x: 580, duration: 2500, onComplete: () => {
                                  showDialogue("He helped bury her in the backyard, sharing in their grief.", () => {
-                                     this.scene.start('NewYearsScene');
+                                     advance(this);
                                  });
                             }});
                             this.tweens.add({ targets: this.yvy, x: 540, duration: 2500, delay: 200 });

@@ -5,6 +5,7 @@ import { stopMusic, playRomanticTheme } from '../audio/music.js';
 import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 // Warm white and gold, like the strings over the patio, the pergola and the tree.
 const BULBS = [0xfff2c4, 0xffd878];
@@ -518,7 +519,7 @@ export class CafeSecretScene extends Phaser.Scene {
             this.cameras.main.fadeOut(1200, 0, 0, 0);
             this.cameras.main.once('camerafadeoutcomplete', () => {
                 stopMusic();
-                this.scene.start('TorreyPinesScene');
+                advance(this);
             });
         }));
     }

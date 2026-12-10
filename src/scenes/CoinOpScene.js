@@ -6,6 +6,7 @@ import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 /**
  * Inside Coin-Op, where two men at the pinball machine offer to buy a drink for
@@ -177,7 +178,7 @@ export class CoinOpScene extends Phaser.Scene {
             const after = () => {
                 if (j >= chain.length) {
                     fadeOutMusic(2);
-                    this.time.delayedCall(1000, () => this.scene.start('TravelScene'));
+                    this.time.delayedCall(1000, () => advance(this));
                     return;
                 }
                 showDialogue(chain[j++], after);

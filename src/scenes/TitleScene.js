@@ -42,6 +42,6 @@ export class TitleScene extends Phaser.Scene {
         // --- ADDED: STOP MUSIC ON START ---
         stopMusic();
         playSound('select');
-        this.scene.start('AirportScene');
+        this.scene.start('MapScene');
     }
 }

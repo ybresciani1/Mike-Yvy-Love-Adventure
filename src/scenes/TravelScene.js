@@ -3,6 +3,7 @@ import { GAME_WIDTH } from '../constants.js';
 import { playSound } from '../audio/sfx.js';
 import { showDialogue } from '../ui/dialogue.js';
 import { takePhoto } from '../ui/scrapbook.js';
+import { advance } from '../flow.js';
 
 export class TravelScene extends Phaser.Scene {
     constructor() { super('TravelScene'); }
@@ -105,7 +106,7 @@ export class TravelScene extends Phaser.Scene {
                     { texture: 'airliner', x: 6, y: -8, scale: 0.9 }
                 ]
             });
-            return this.scene.start('HouseScene');
+            return advance(this);
         }
         const leg = legs[this.legIndex++];
 

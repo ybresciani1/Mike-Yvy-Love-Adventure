@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { ROOT, readSrc, sceneFiles, collectTextures } from './helpers.js';
 import { TOTAL_PHOTOS, PHOTOS_PER_PAGE } from '../src/ui/scrapbook.js';
+import { NODES, node } from '../src/chapters.js';
 
 // These checks read the source rather than importing it: booting Phaser needs a
 // real canvas, and the risk worth guarding here is wiring (a scene that is no
@@ -59,36 +60,49 @@ describe('scene registry', () => {
     });
 });
 
-describe('story flow', () => {
+describe('the chapter graph', () => {
+    const storyScenes = registeredScenes.filter((s) => s !== 'TitleScene' && s !== 'MapScene');
+    const graphScenes = NODES.flatMap((n) => n.scenes);
+
+    it('gives every scene exactly one node', () => {
+        expect([...graphScenes].sort()).toEqual([...storyScenes].sort());
+    });
+
+    it('names only scenes that are registered', () => {
+        for (const scene of graphScenes) expect(registeredScenes, scene).toContain(scene);
+    });
+
+    it('gives every node a unique id', () => {
+        const ids = NODES.map((n) => n.id);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('hangs every side quest off a main node that exists', () => {
+        for (const n of NODES.filter((x) => x.type === 'side')) {
+            const parent = node(n.parent);
+            expect(parent, n.id).toBeTruthy();
+            expect(parent.type, n.id).toBe('main');
+        }
+    });
+
+    it('keeps the registry in map order', () => {
+        expect(registeredScenes).toEqual(['TitleScene', 'MapScene', ...graphScenes]);
+    });
+
+    it('leaves the running order to the graph, not to the scenes', () => {
+        for (const [file, src] of sources) {
+            if (file === 'TitleScene.js' || file === 'MapScene.js') continue;
+            expect(matchAll(src, /scene\.start\('([A-Za-z]+)'/g), file).toEqual([]);
+            expect(src, file).toContain('advance(this)');
+        }
+    });
+
     it('only transitions to scenes that exist', () => {
         for (const [scene, targets] of transitions) {
             for (const target of targets) {
                 expect(registeredScenes, `${scene} -> ${target}`).toContain(target);
             }
         }
-    });
-
-    it('is a single linear chain that reaches every scene', () => {
-        const chain = [];
-        let current = 'TitleScene';
-        while (current && !chain.includes(current)) {
-            chain.push(current);
-            const targets = transitions.get(current) ?? [];
-            expect(targets.length, `${current} has ambiguous transitions`).toBeLessThan(2);
-            current = targets[0];
-        }
-        expect(chain).toHaveLength(registeredScenes.length);
-        expect(transitions.get(chain.at(-1))).toEqual([]);
-    });
-
-    it('keeps the registry in narrative order', () => {
-        const chain = [];
-        let current = 'TitleScene';
-        while (current && !chain.includes(current)) {
-            chain.push(current);
-            current = (transitions.get(current) ?? [])[0];
-        }
-        expect(registeredScenes).toEqual(chain);
     });
 });
 

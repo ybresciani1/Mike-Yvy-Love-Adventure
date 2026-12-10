@@ -4,6 +4,7 @@ import { playBlueTheme } from '../audio/music.js';
 import { playSound } from '../audio/sfx.js';
 import { showDialogue } from '../ui/dialogue.js';
 import { getAlbum, photoCount, takePhoto, TOTAL_PHOTOS, PHOTOS_PER_PAGE } from '../ui/scrapbook.js';
+import { advance } from '../flow.js';
 
 export class PresentScene extends Phaser.Scene {
     constructor() { super('PresentScene'); }
@@ -295,7 +296,7 @@ export class PresentScene extends Phaser.Scene {
         this.tweens.add({ targets: [this.prevArrow, this.nextArrow], alpha: 0, duration: 400 });
         this.footer.setText("");
         showDialogue("Their story continues, building a life full of love, laughter, and endless adventure.", () => {
-            showDialogue("❤️ THE END ❤️", () => {});
+            showDialogue("❤️ THE END ❤️", () => advance(this));
         });
     }
 

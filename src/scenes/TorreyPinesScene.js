@@ -6,6 +6,7 @@ import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 // Park Road: the steep paved hill from the beach lot up to the mesa, as a line
 // from its foot to its top, and how far either side of that line he can walk.
@@ -860,7 +861,7 @@ export class TorreyPinesScene extends Phaser.Scene {
                 this.cameras.main.fadeOut(1200, 0, 0, 0);
                 this.cameras.main.once('camerafadeoutcomplete', () => {
                     stopMusic();
-                    this.scene.start('MisterAsScene');
+                    advance(this);
                 });
             });
         });

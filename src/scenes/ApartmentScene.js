@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { showDialogue } from '../ui/dialogue.js';
 import { takePhoto } from '../ui/scrapbook.js';
+import { advance } from '../flow.js';
 
 export class ApartmentScene extends Phaser.Scene {
     constructor() { super('ApartmentScene'); }
@@ -78,7 +79,7 @@ export class ApartmentScene extends Phaser.Scene {
                         });
                         showDialogue("Yvy's mom, half-brother Alex, and Kevin came to visit.", () => {
                             showDialogue("Mike met them for the first time, and they grew to appreciate each other.", () => {
-                                this.scene.start('ThanksgivingScene');
+                                advance(this);
                             });
                         });
                     });

@@ -5,6 +5,7 @@ import { stopMusic, playLeFestinTheme } from '../audio/music.js';
 import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 /**
  * Raised by Wolves, in an outdoor mall: a blue shopfront with stone wolves at
@@ -572,7 +573,7 @@ export class RaisedByWolvesScene extends Phaser.Scene {
                         this.cameras.main.fadeOut(900, 0, 0, 0);
                         this.cameras.main.once('camerafadeoutcomplete', () => {
                             stopMusic();
-                            this.scene.start('WolvesBarScene');
+                            advance(this);
                         });
                     })
                 });

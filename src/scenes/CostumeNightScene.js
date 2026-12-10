@@ -4,6 +4,7 @@ import { playSound } from '../audio/sfx.js';
 import { playLeFestinTheme } from '../audio/music.js';
 import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
+import { advance } from '../flow.js';
 
 /**
  * The night they went out downtown in inflatable dinosaur costumes: Mike's
@@ -69,7 +70,7 @@ export class CostumeNightScene extends Phaser.Scene {
             "Yvy: 'Your cousin runs this place.'",
             "Mike: 'My cousin runs this place. She'll love it.'",
             "The revolving door takes them four minutes."
-        ], () => this.scene.start('FifthRoseScene'));
+        ], () => advance(this));
     }
 
     atShoutHouse() {

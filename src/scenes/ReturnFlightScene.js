@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH } from '../constants.js';
 import { playSound } from '../audio/sfx.js';
 import { showDialogue } from '../ui/dialogue.js';
+import { advance } from '../flow.js';
 
 /**
  * The flight home, which is the same flight as the one out with everything the
@@ -142,7 +143,7 @@ export class ReturnFlightScene extends Phaser.Scene {
                 this.tweens.add({ targets: phone, alpha: 0, duration: 400, onComplete: () => phone.destroy() });
                 this.tweens.add({
                     targets: this.plane, x: 940, duration: 2600, ease: 'Quad.easeIn',
-                    onComplete: () => this.scene.start('LongDistanceScene')
+                    onComplete: () => advance(this)
                 });
                 return;
             }

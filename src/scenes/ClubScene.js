@@ -6,6 +6,7 @@ import { showDialogue, isDialogueOpen, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { isTouchMode, promptFontSize, showDanceButton } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 // Held-F dancing cycles these poses; the floor chases these colours on the beat.
 const DANCE_POSES = ['mike_dance_1', 'mike_dance_2', 'mike_dance_3', 'mike_dance_4'];
@@ -191,7 +192,7 @@ export class ClubScene extends Phaser.Scene {
                         showDialogue("Yvy: 'Me too. Let's go get pizza.'", () => { 
                             showDialogue("Mike: 'You know what?! We should get matching *hic* Eevee tattoos!'", () => {
                                 showDialogue("Yvy: 'HMMM, maybe after getting food *giggles*'", () => {
-                                    this.scene.start('PizzaScene'); 
+                                    advance(this); 
                                 });
                             });
                         }); 

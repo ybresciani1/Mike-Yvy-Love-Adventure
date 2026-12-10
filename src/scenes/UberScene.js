@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../constants.js';
 import { playSound } from '../audio/sfx.js';
+import { advance } from '../flow.js';
 
 export class UberScene extends Phaser.Scene {
     constructor() { super('UberScene'); }
@@ -12,7 +13,7 @@ export class UberScene extends Phaser.Scene {
             // The destination is written out here rather than passed as a key so
             // tests/sceneFlow.test.js can still see the transition: it derives the
             // story chain by reading scene.start() calls out of the source.
-            onArrive: () => this.scene.start('RestaurantScene')
+            onArrive: () => advance(this)
         });
     }
 

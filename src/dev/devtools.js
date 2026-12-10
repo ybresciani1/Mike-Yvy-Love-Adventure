@@ -19,6 +19,7 @@ import { resetGameState } from '../state.js';
 // back to the derived label, so a new scene shows up here without extra wiring.
 const CHAPTER_LABELS = {
     TitleScene: 'Title Screen',
+    MapScene: 'Chapter Map',
     AirportScene: 'DCA Airport',
     FlightScene: 'The Flight',
     BarScene: 'Hotel Bar',

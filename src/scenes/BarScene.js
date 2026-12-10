@@ -6,6 +6,7 @@ import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { addSolid, collideWithSolids } from '../entities/solids.js';
 import { takePhoto } from '../ui/scrapbook.js';
+import { advance } from '../flow.js';
 
 export class BarScene extends Phaser.Scene { 
     constructor() { super('BarScene'); } 
@@ -253,7 +254,7 @@ export class BarScene extends Phaser.Scene {
             showDialogue("Squad: 'Nice to meet you sir! ROUNDS ON US!'");
         } 
         else if (gameState.drinksConsumed === 7) { showDialogue("The squad drinks heavily. 'Let's go meet some girls at the club!'"); } 
-        else if (gameState.drinksConsumed === 8) { showDialogue("Mike: 'Yeaaah... *hic*... let'sh go meEEtttsh gurrlss *hic*...'", () => { this.cameras.main.fade(1000, 0, 0, 0, false, (camera, progress) => { if (progress === 1) this.scene.start('ClubScene'); }); }); } 
+        else if (gameState.drinksConsumed === 8) { showDialogue("Mike: 'Yeaaah... *hic*... let'sh go meEEtttsh gurrlss *hic*...'", () => { this.cameras.main.fade(1000, 0, 0, 0, false, (camera, progress) => { if (progress === 1) advance(this); }); }); } 
     } 
     update() { 
         this.player.update(this.cursors); 

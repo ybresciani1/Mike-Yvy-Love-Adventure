@@ -6,6 +6,7 @@ import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { actionLabel, promptFontSize } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 export class ThanksgivingScene extends Phaser.Scene {
     constructor() { super('ThanksgivingScene'); }
@@ -227,7 +228,7 @@ export class ThanksgivingScene extends Phaser.Scene {
                     ]
                 });
                 showDialogue("Families blending together, sharing food and laughter.", () => {
-                    this.scene.start('HomeScene');
+                    advance(this);
                 });
             });
         }

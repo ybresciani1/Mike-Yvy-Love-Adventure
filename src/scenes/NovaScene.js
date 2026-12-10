@@ -6,6 +6,7 @@ import { showDialogue, dialogueBusy, isDialogueOpen } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { actionLabel, isTouchMode, promptFontSize, showDanceButton } from '../ui/touch.js';
+import { advance } from '../flow.js';
 
 const DANCE_STEPS = 4;
 const YVY_DANCE = ['yvy_black_dance_1', 'yvy_black_dance_2', 'yvy_black_dance_3', 'yvy_black_dance_4'];
@@ -394,7 +395,7 @@ export class NovaScene extends Phaser.Scene {
             this.cameras.main.fadeOut(1200, 0, 0, 0);
             this.cameras.main.once('camerafadeoutcomplete', () => {
                 stopMusic();
-                this.scene.start('DowntownScene');
+                advance(this);
             });
         }));
     }

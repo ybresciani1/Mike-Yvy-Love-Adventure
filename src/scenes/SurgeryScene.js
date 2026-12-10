@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { showDialogue } from '../ui/dialogue.js';
+import { advance } from '../flow.js';
 
 export class SurgeryScene extends Phaser.Scene {
     constructor() { super('SurgeryScene'); }
@@ -50,7 +51,7 @@ export class SurgeryScene extends Phaser.Scene {
             showDialogue("They went through so many trials and challenges.", () => {
                 showDialogue("Mike was there when Aiden had his big surgery for his throat...", () => {
                     showDialogue("He stood strong by their side, supporting them through the fear.", () => {
-                        this.scene.start('BurialScene');
+                        advance(this);
                     });
                 });
             });

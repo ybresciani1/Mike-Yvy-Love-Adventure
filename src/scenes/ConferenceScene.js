@@ -6,6 +6,7 @@ import { stopMusic, playConferenceTheme } from '../audio/music.js';
 import { showDialogue, isDialogueOpen, dialogueBusy } from '../ui/dialogue.js';
 import { takePhoto } from '../ui/scrapbook.js';
 import { Player } from '../entities/Player.js';
+import { advance } from '../flow.js';
 
 export class ConferenceScene extends Phaser.Scene { 
     constructor() { super('ConferenceScene'); } 
@@ -104,7 +105,7 @@ export class ConferenceScene extends Phaser.Scene {
                 { texture: 'civilian_f', x: 22, y: 16 }
             ]
         });
-        showDialogue("Mike: 'That went great! I should text Yvy.'", () => { playSound('msg_sent'); showDialogue("Mike sent: 'Demo went great! Dinner tonight?'", () => { this.time.delayedCall(1500, () => { playSound('msg_sent'); this.saySoon("Yvy replied: 'YES OFC! ❤️'", () => { stopMusic(); this.scene.start('UberScene'); }); }); }); }); }
+        showDialogue("Mike: 'That went great! I should text Yvy.'", () => { playSound('msg_sent'); showDialogue("Mike sent: 'Demo went great! Dinner tonight?'", () => { this.time.delayedCall(1500, () => { playSound('msg_sent'); this.saySoon("Yvy replied: 'YES OFC! ❤️'", () => { stopMusic(); advance(this); }); }); }); }); }
     /** Dialogue fired from a timer has to survive a box that is already open. */
     saySoon(text, next) {
         if (!showDialogue(text, next)) this.time.delayedCall(350, () => this.saySoon(text, next));

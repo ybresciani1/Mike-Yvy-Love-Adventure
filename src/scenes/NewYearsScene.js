@@ -3,6 +3,7 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { playSound } from '../audio/sfx.js';
 import { showDialogue } from '../ui/dialogue.js';
 import { takePhoto } from '../ui/scrapbook.js';
+import { advance } from '../flow.js';
 
 export class NewYearsScene extends Phaser.Scene {
     constructor() { super('NewYearsScene'); }
@@ -159,7 +160,7 @@ export class NewYearsScene extends Phaser.Scene {
                     ]
                 });
                 showDialogue("They shared a kiss as the fireworks lit up the sky.", () => {
-                    this.scene.start('ApartmentScene');
+                    advance(this);
                 });
             }
         });

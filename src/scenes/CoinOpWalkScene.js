@@ -5,6 +5,7 @@ import { playLeFestinTheme } from '../audio/music.js';
 import { showDialogue, dialogueBusy } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { buildEveningStreet } from './CostumeNightScene.js';
+import { advance } from '../flow.js';
 
 /**
  * Back out onto the same block, a couple of drinks later, walking down to
@@ -80,7 +81,7 @@ export class CoinOpWalkScene extends Phaser.Scene {
         const next = () => {
             if (i >= lines.length) {
                 this.instructionText.setText("Inside — there's a pinball machine to find");
-                this.time.delayedCall(600, () => this.scene.start('CoinOpScene'));
+                this.time.delayedCall(600, () => advance(this));
                 return;
             }
             showDialogue(lines[i++], next);

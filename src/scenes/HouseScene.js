@@ -3,6 +3,7 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../constants.js';
 import { showDialogue } from '../ui/dialogue.js';
 import { Player } from '../entities/Player.js';
 import { takePhoto } from '../ui/scrapbook.js';
+import { advance } from '../flow.js';
 
 export class HouseScene extends Phaser.Scene {
     constructor() { super('HouseScene'); }
@@ -76,7 +77,7 @@ export class HouseScene extends Phaser.Scene {
                             ]
                         });
                         showDialogue("Mike became part of their family.", () => {
-                            this.scene.start('SurgeryScene');
+                            advance(this);
                         });
                     });
                 }});

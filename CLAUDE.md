@@ -57,6 +57,9 @@ src/main.js              Phaser config, boots the game
 src/dev/devtools.js      chapter select + console helpers; dev builds only
 src/constants.js         GAME_WIDTH/HEIGHT, TILE_SIZE, COLORS
 src/state.js             gameState story flags + resetGameState
+src/chapters.js          the chapter graph: the main spine and the side quests
+src/progress.js          which nodes are locked, unlocked or completed; kept in localStorage
+src/flow.js              advance(scene) — how every chapter ends
 src/assets.js            the portraits, and the one remaining remote PNG (the turkey)
 src/audio/context.js     lazily created AudioContext
 src/audio/sfx.js         playSound
@@ -70,7 +73,7 @@ src/fx/keys.js           names the texture pass and the effects share; imports n
 src/fx/contactShadows.js scene plugin: a soft shadow under every character
 src/fx/walkCycles.js     scene plugin: plays a walk animation while a character moves
 src/textures/            generateTextures — all ~96 sprites, drawn in code
-src/scenes/              38 scenes + index.js (the registry)
+src/scenes/              MapScene (the hub) + 38 story scenes + index.js (the registry)
 ```
 
 ### Hybrid DOM + canvas UI
@@ -88,7 +91,7 @@ support. It never touches Phaser or a scene:
 
 - **The controls are a keyboard.** The D-pad and the `A`/`B` buttons dispatch
   synthetic `ArrowLeft`/`Space`/`KeyF` events at `document`, so every
-  `cursors.left.isDown` and `JustDown(this.spaceKey)` in the 38 scenes, and the
+  `cursors.left.isDown` and `JustDown(this.spaceKey)` in the 39 scenes, and the
   SPACE listener that dismisses a line, keeps working with no per-scene wiring.
   Phaser's `KeyboardManager` listens on `window` and reads only the legacy
   `event.keyCode`, which several browsers drop from the `KeyboardEvent` init
@@ -352,12 +355,39 @@ up behind the bar. People who already have a physics sprite (the airport's
 officers, the marine, his squad once they are on their stools) are made
 `setImmovable(true)` with a collider of their own instead of getting a block.
 
-### Scene flow
-The story is a strictly linear chain of `this.scene.start(...)` calls:
+### Scene flow: a node map, not a chain
 
-Title → Airport → Flight → Bar → Club → Pizza → Morning → Conference → Uber → Restaurant → Movie → DriveToHotel → FancyHotel → ReturnFlight → LongDistance → VisitFlight → RaisedByWolves → WolvesBar → FlowerFields → CafeSecret → TorreyPines → MisterAs → Nova → Downtown → FiftyFourth → CostumeNight → FifthRose → CoinOpWalk → CoinOp → Travel → House → Surgery → Burial → NewYears → Apartment → Thanksgiving → Home → Present
+The story is a **hub-and-spoke node graph** in `src/chapters.js`: one required
+spine of 21 main nodes, with 5 side quests hanging off the main node that
+unlocks each. A node owns one *or more* scenes, which is how a travel cutscene
+stops being a stop of its own — the flight and the bar it lands at are one
+node, and so are the four rooms of the dinosaur night.
 
-`src/scenes/index.js` lists the scenes in that same narrative order (only the first entry matters to Phaser — it boots first). `tests/sceneFlow.test.js` derives the real chain from the `scene.start` calls in source and fails if the registry drifts out of sync, so the list stays trustworthy.
+`MapScene` is the hub. Every chapter ends by returning to it, and the player
+picks the next main node or any unlocked side quest. It reads the graph and
+nothing else: the order is not in the scenes any more.
+
+Three rules hold the shape:
+
+- **Every scene ends with `advance(this)`** from `src/flow.js`. It asks the
+  graph whether another scene of the same node follows; if not it marks the
+  node played and goes back to the map. No scene names another scene — that is
+  what made a side quest impossible before, since whatever came next was
+  whatever one file said.
+- **Non-destructive branching.** Taking a branch never advances the spine, and
+  the spine never consumes a branch: `progress.js` derives the resume point
+  from the furthest completed *main* node.
+- **State persistence, and nothing re-locks.** `src/progress.js` keeps
+  `locked` / `unlocked` / `completed` per node in `localStorage`. A side quest
+  stays open however far the story has run on, so none of it is missable.
+
+`tests/sceneFlow.test.js` checks the graph covers every registered scene
+exactly once, that the registry is in map order, and that no scene has gone
+back to naming its successor. `tests/progress.test.js` checks the unlock rules,
+including that finishing the whole spine leaves every branch open.
+
+The chapter select in `src/dev/devtools.js` still jumps straight to a *scene*,
+which skips the map and the graph — that is what it is for.
 
 ## Tests
 
